@@ -6,8 +6,11 @@ import { useStorageModeStore } from '@/stores/storageMode'
 import { useDarkMode } from '@/composables/useDarkMode'
 // #ifdef H5
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { createAndroidBackHandler } from '@/utils/androidBack'
 import { App as NativeApp } from '@capacitor/app'
 // #endif
+
+import { syncState, syncNotes } from '@/api/notes'
 
 let startupPromise: Promise<void> | null = null
 
@@ -53,17 +56,16 @@ function ensureSession() {
 }
 
 onLaunch(() => {
+  uni.getNetworkType({ success: result => { syncState.online = result.networkType !== 'none' } })
+  uni.onNetworkStatusChange(result => {
+    syncState.online = result.isConnected
+    const auth = useAuthStore()
+    if (result.isConnected && auth.token) void syncNotes(auth.token)
+  })
+
   // #ifdef H5
   if (Capacitor.getPlatform() === 'android') {
-    void NativeApp.addListener('backButton', () => {
-      if (document.querySelector('.note-sheet__scrim--on')) {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      } else if (getCurrentPages().length > 1) {
-        uni.navigateBack()
-      } else {
-        void NativeApp.minimizeApp()
-      }
-    })
+    void NativeApp.addListener('backButton', createAndroidBackHandler(() => NativeApp.exitApp()))
   }
   // #endif
   void ensureSession()

@@ -86,7 +86,7 @@ try {
     })
     await page.goto(base)
     await page.reload()
-    await page.locator('.tl-ai-link').getByText('当天小结', { exact: true }).click()
+    await page.getByLabel('查看当天小结').click()
     await page.getByText('生成小结', { exact: true }).click()
     await page.getByText('当天有一条记录', { exact: true }).waitFor()
     assert.equal(await page.locator('.note-ai__source').count(), 1)
@@ -102,7 +102,17 @@ try {
     await page.locator('.tl-ai-link--search').click()
     await page.locator('.note-ai textarea').fill('山药粥')
     await page.locator('.note-ai__submit').click()
-    await page.getByText(/旧笔记：山药粥/).click()
+    await page.locator('.note-ai__source').filter({ hasText: '旧笔记：山药粥' }).waitFor()
+    const labelFits = await page.locator('.note-ai__source').first().evaluate(button => {
+      const label = button.querySelector('.note-ai__source-label')
+      const outer = button.getBoundingClientRect()
+      const inner = label.getBoundingClientRect()
+      return inner.top >= outer.top + 7 && inner.bottom <= outer.bottom - 7 &&
+        label.clientHeight >= parseFloat(getComputedStyle(label).fontSize) * 1.6
+    })
+    assert(labelFits, 'Chinese search labels need full line height and vertical breathing room')
+    await page.screenshot({ path: output + '/search-' + width + '.png' })
+    await page.locator('.note-ai__source').filter({ hasText: '旧笔记：山药粥' }).click()
     await page.locator('.ql-editor').getByText('旧笔记：山药粥', { exact: true }).waitFor()
     await page.locator('[aria-label="取消编辑"]').click()
     await page.locator('.tl-searchbar__cancel').click()

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBackPress, onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onResize, onShow, onUnload } from '@dcloudio/uni-app'
+import NoteFilters from '@/components/common/NoteFilters.vue'
+import NoteActionSheet from '@/components/common/NoteActionSheet.vue'
 import NoteCalendar from '@/components/common/NoteCalendar.vue'
 import NoteEmpty from '@/components/common/NoteEmpty.vue'
 import NoteIcon from '@/components/common/NoteIcon.vue'
@@ -37,6 +39,7 @@ const SEARCH_DEBOUNCE = 280
 
 const booted = ref(false)
 const scrolled = ref(false)
+const filtersOpen = ref(false)
 const calendarShow = ref(false)
 const searchOpen = ref(false)
 const searchFocus = ref(false)
@@ -293,6 +296,7 @@ function closeSearch(restoreDay = true) {
   if (searchTimer) clearTimeout(searchTimer)
   searchInput.value = ''
   store.keyword = ''
+  store.filter = { tag: '', from: '', to: '' }
   if (restoreDay) void store.selectDay(dayBeforeSearch.value).catch(() => {})
 }
 
@@ -341,22 +345,27 @@ function onStripPick(item: StripDay) {
   onSelectDay(item.key)
 }
 
+const deleteOpen = ref(false)
+const deleteTarget = ref<Note | null>(null)
+const deletingNote = ref(false)
 let longPressed = false
 function promptDelete(note: Note) {
   longPressed = true
-  uni.showModal({
-    title: '删除笔记？', content: '删除后无法恢复。', confirmText: '删除', confirmColor: '#ff3b30',
-    success: async ({ confirm }) => {
-      if (!confirm) return
-      try {
-        await store.remove(note.id)
-        uni.showToast({ title: '已删除', icon: 'none' })
-      } catch {
-        uni.showToast({ title: '删除失败，请稍后重试', icon: 'none' })
-      }
-    }
-  })
+  deleteTarget.value = note
+  deleteOpen.value = true
   setTimeout(() => { longPressed = false }, 800)
+}
+async function deleteSelectedNote() {
+  const note = deleteTarget.value
+  if (!note || deletingNote.value) return
+  deletingNote.value = true
+  try {
+    await store.remove(note.id)
+    deleteTarget.value = null
+    uni.showToast({ title: '已移入回收站', icon: 'none' })
+  } catch {
+    uni.showToast({ title: '删除失败，请稍后重试', icon: 'none' })
+  } finally { deletingNote.value = false }
 }
 
 function openEditor(note?: Note) {
@@ -452,9 +461,12 @@ function previewNoteImage(note: Note, index: number) {
           </button>
         </view>
         <button class="tl-searchbar__cancel" @tap="closeSearch">取消</button>
-        <button v-if="aiAvailable" class="tl-ai-link tl-ai-link--search" @tap="openAi('search')">
-          <NoteIcon name="sparkles" size="30rpx" /><text>智能搜索</text>
-        </button>
+        <view class="tl-search-options">
+          <button class="tl-ai-link" aria-label="日期与标签" @tap="filtersOpen = true"><NoteIcon name="calendar" size="30rpx" aria-hidden="true" />{{ store.filter.tag || store.filter.from || store.filter.to ? '筛选条件已启用' : '日期与标签' }}</button>
+          <button v-if="aiAvailable" class="tl-ai-link tl-ai-link--search" @tap="openAi('search')">
+            <NoteIcon name="sparkles" size="30rpx" /><text>智能搜索</text>
+          </button>
+        </view>
       </view>
 
       <view class="tl-body">
@@ -462,9 +474,10 @@ function previewNoteImage(note: Note, index: number) {
           <text class="tl-hero__eyebrow">{{ heroEyebrow }}</text>
           <text class="tl-hero__title">{{ heroTitle }}</text>
           <view class="tl-hero__detail">
-            <text class="tl-hero__meta" :class="{ 'tl-hero__meta--paired': aiAvailable && store.dayNotes.length && !store.activeLoading }">{{ heroMeta }}</text>
-            <button v-if="aiAvailable && store.dayNotes.length && !store.activeLoading" class="tl-ai-link" @tap="openAi('summary')">当天小结</button>
+            <text class="tl-hero__meta">{{ heroMeta }}</text>
+            <button v-if="aiAvailable && store.dayNotes.length && !store.activeLoading" class="tl-ai-link" aria-label="查看当天小结" @tap="openAi('summary')">当天小结</button>
           </view>
+
         </view>
 
         <view v-if="!searchOpen" class="tl-strip">
@@ -557,7 +570,7 @@ function previewNoteImage(note: Note, index: number) {
             <view class="tl-day__list">
               <view v-for="note in group.notes" :key="note.id" class="tl-entry">
                 <view class="tl-entry__rail" aria-hidden="true">
-                  <text class="tl-entry__time">{{ formatTime(note.createdAt) }}</text>
+                  <view class="tl-entry__time"><text>{{ formatTime(note.createdAt) }}</text></view>
                 </view>
                 <view class="tl-card">
                   <button
@@ -571,7 +584,7 @@ function previewNoteImage(note: Note, index: number) {
                     <rich-text
                       v-if="noteText(note)"
                       class="tl-card__rich"
-                      :nodes="renderNoteHtml(note.content)"
+                      :nodes="renderNoteHtml(note.content, store.keyword)"
                     />
                     <text v-else class="tl-card__photo-label">图片笔记</text>
                     <view v-if="note.tags?.length" class="tl-card__tags">
@@ -620,6 +633,12 @@ function previewNoteImage(note: Note, index: number) {
       </view>
 
       <NoteWeather v-model:show="weatherShow" />
+      <NoteActionSheet :show="deleteOpen" title="删除这条笔记？"
+        description="记录将移入这台设备的回收站，可在设置中恢复。"
+        :items="[{ value: 'delete', label: '移入回收站', icon: 'trash', danger: true }]"
+        @update:show="deleteOpen = $event"
+        @select="deleteSelectedNote" />
+      <NoteFilters v-model:show="filtersOpen" />
       <NoteAssistant v-if="aiAvailable" v-model:show="aiOpen" :action="aiAction"
         :day="store.selectedDay || dayBeforeSearch" :seed="searchInput" @source="openAiSource" />
       <NoteCalendar
@@ -634,9 +653,13 @@ function previewNoteImage(note: Note, index: number) {
 </template>
 
 <style scoped lang="scss">
-.tl-hero__detail { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.tl-hero__detail .tl-hero__meta--paired { margin-top: 0; }
+.tl-search-options { display: flex; flex: 0 0 100%; align-items: center; gap: 20px; }
+.tl-search-options .tl-ai-link--search { flex: initial; }
+
+.tl-hero__detail { display: flex; align-items: center; gap: 10px; min-height: 24px; }
 .tl-ai-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; margin: 0; border: 0; background: transparent; color: var(--note-accent); font-size: var(--note-font-footnote); }
+.tl-hero__detail .tl-ai-link { position: relative; min-height: 24px; line-height: 1.5; overflow: visible; }
+.tl-hero__detail .tl-ai-link::before { content: ''; position: absolute; height: 44px; inset: auto 0 -4px; }
 .tl-ai-link::after { border: 0; }
 .tl-ai-link:active { opacity: .6; }
 .tl-ai-link--search { flex: 0 0 100%; justify-content: flex-start; padding: 0; }
@@ -673,7 +696,7 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-page--search {
-  --tl-nav-h: calc(var(--tl-header-h) + max(112rpx, 56px));
+  --tl-nav-h: calc(var(--tl-header-h) + max(112rpx, 56px) + 44px);
 }
 
 .tl-page--ai-search {
@@ -774,7 +797,9 @@ function previewNoteImage(note: Note, index: number) {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  height: max(112rpx, 56px);
+  height: calc(max(112rpx, 56px) + 44px);
+  flex-wrap: wrap;
+  row-gap: 0;
   padding: 0 var(--tl-gutter) 12rpx;
 }
 
@@ -845,7 +870,7 @@ function previewNoteImage(note: Note, index: number) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 34rpx var(--tl-gutter) 28rpx;
+  padding: 12rpx var(--tl-gutter) 4px;
   background: radial-gradient(ellipse at 92% 12%, rgba(var(--note-accent-rgb), .13), transparent 67%);
 }
 
@@ -865,7 +890,7 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-hero__title {
-  margin-top: 6rpx;
+  margin-top: 0rpx;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -877,7 +902,7 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-hero__meta {
-  margin-top: 8rpx;
+  margin-top: 0;
   color: var(--note-text-2);
   font-size: var(--note-font-footnote);
 }
@@ -909,7 +934,7 @@ function previewNoteImage(note: Note, index: number) {
   justify-content: center;
   gap: 4rpx;
   width: 88rpx;
-  height: 100rpx;
+  height: max(88rpx, 44px);
   min-width: 44px;
   margin: 0;
   padding: 0;
@@ -1079,30 +1104,33 @@ function previewNoteImage(note: Note, index: number) {
   min-height: 92rpx;
 }
 .tl-entry__rail {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   align-self: stretch;
 }
 .tl-entry__rail::after {
-  content: ''; position: absolute; top: 64rpx; bottom: -8rpx;
-  left: 50%; width: 3rpx; transform: translateX(-50%); background: var(--note-accent);
+  content: ''; flex: 1; width: 3rpx; margin: 6px 0 -8rpx; background: var(--note-accent);
 }
 .tl-entry:last-child .tl-entry__rail::after {
   display: none;
 }
 .tl-entry__time {
-  display: block; position: relative; padding: 8rpx 0; border-radius: 12rpx;
-  text-align: center; font-size: var(--note-font-subhead); line-height: 1.5;
+  display: grid; place-items: center; align-self: stretch; min-height: 1.8em; padding: 0 2rpx; border-radius: 12rpx;
+  font-size: var(--note-font-subhead); line-height: 1;
   font-variant-numeric: tabular-nums; color: var(--note-text); background: var(--note-fill);
 }
+.tl-entry__time > text { text-box: trim-both cap alphabetic; }
 .tl-card {
   min-width: 0;
 }
 .tl-card__open {
   display: block;
-  min-height: 44px;
+  position: relative;
+  overflow: visible;
   width: 100%;
   margin: 0;
-  padding: 4px 0;
+  padding: 0;
   border: 0;
   border-radius: var(--note-radius-sm);
   background: transparent;
@@ -1111,6 +1139,15 @@ function previewNoteImage(note: Note, index: number) {
   line-height: inherit;
   white-space: normal;
   transition: background-color var(--note-duration-fast) var(--note-ease);
+}
+.tl-card__open::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  min-height: 44px;
+  height: 100%;
 }
 .tl-card__open::after { border: 0; }
 .tl-card__open:active { background: var(--note-fill-2); }
@@ -1142,6 +1179,7 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-media {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12rpx;

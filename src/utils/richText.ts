@@ -41,8 +41,16 @@ export function decorateRichHtml(html: string) {
   })
 }
 
-export function renderNoteHtml(content: string) {
-  return decorateRichHtml(isRichHtml(content) ? content : legacyToHtml(content))
+export function renderNoteHtml(content: string, keyword = '') {
+  const html = isRichHtml(content) ? content : legacyToHtml(content)
+  // Keep intentional spacing between paragraphs while aligning the first visible line.
+  const withoutLeadingBlankParagraphs = html.replace(/^(?:\s*<p(?:\s[^>]*)?>\s*(?:<br\s*\/?>|&nbsp;|\s)*<\/p>)+/i, '')
+  const decorated = decorateRichHtml(withoutLeadingBlankParagraphs)
+  if (!keyword.trim()) return decorated
+  const literal = escapeHtml(keyword.trim()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(literal, 'gi')
+  return decorated.split(/(<[^>]*>)/g).map(part => part.startsWith('<') ? part :
+    part.replace(pattern, match => `<span style="background:rgba(255,196,0,.28);border-radius:2px;">${match}</span>`)).join('')
 }
 
 export function editorInitialHtml(content: string) {

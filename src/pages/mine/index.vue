@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onBackPress, onLoad } from '@dcloudio/uni-app'
+import NoteSync from '@/components/common/NoteSync.vue'
+import { syncState } from '@/api/notes'
+import NoteArchive from '@/components/common/NoteArchive.vue'
 import NoteIcon from '@/components/common/NoteIcon.vue'
 import NoteNavBar from '@/components/common/NoteNavBar.vue'
 import NoteTabBar from '@/components/common/NoteTabBar.vue'
@@ -22,6 +25,8 @@ const auth = useAuthStore()
 const store = useNotesStore()
 const storage = useStorageModeStore()
 const { top: statusInset, bottom: safeBottom } = getSystemInsets()
+const syncOpen = ref(false)
+const archiveOpen = ref(false)
 const confirmOpen = ref(false)
 const transferChoiceOpen = ref(false)
 const pendingAction = ref<'local' | 'cloud' | 'logout'>('local')
@@ -251,7 +256,7 @@ async function confirmMineAction() {
             :aria-pressed="storage.mode === 'local'"
             @tap="switchStorageMode('local')"
           >
-            <NoteIcon name="phone" size="38rpx" />
+            <view class="mine-data-row__icon"><NoteIcon name="phone" size="32rpx" /></view>
             <view class="mine-storage-option__copy">
               <text class="mine-storage-option__title">本机存储</text>
               <text class="mine-storage-option__desc">无需登录，只保存在当前设备</text>
@@ -266,7 +271,7 @@ async function confirmMineAction() {
             :aria-pressed="storage.mode === 'cloud'"
             @tap="switchStorageMode('cloud')"
           >
-            <NoteIcon name="cloud" size="38rpx" />
+            <view class="mine-data-row__icon"><NoteIcon name="cloud" size="32rpx" /></view>
             <view class="mine-storage-option__copy">
               <text class="mine-storage-option__title">云端存储</text>
               <text class="mine-storage-option__desc">登录后核实授权，可跨设备查看</text>
@@ -278,19 +283,37 @@ async function confirmMineAction() {
             <button class="note-btn note-btn--plain" :disabled="storage.loading" @tap="storage.initialize(true)">{{ storage.loading ? '获取中…' : '重新获取云端配置' }}</button>
           </view>
           <text v-else-if="!storage.cloudAvailable" class="mine-storage-unavailable">{{ storage.loading ? '正在获取云端配置…' : '云端模式暂未开放' }}</text>
-          <button v-if="storage.mode === 'cloud' && localNoteCount > 0" class="mine-import" @tap="importLocalRecords">
-            <text>导入本机记录</text>
-            <text class="mine-import__count">{{ localNoteCount }} 条</text>
-            <NoteIcon name="chevron-right" size="28rpx" />
-          </button>
-          <button v-if="canBackup" class="mine-import" @tap="openBackup">
-            <text>备份到本机</text>
-            <text class="mine-import__count">离线查看</text>
-            <NoteIcon name="chevron-right" size="28rpx" />
-          </button>
         </view>
 
-        <text class="mine-version mine-about">时光记事 · 1.0.3</text>
+        <text class="mine-section-title">记录与备份</text>
+        <view class="mine-section mine-data-list note-card">
+          <button v-if="storage.mode === 'cloud'" class="mine-data-row" @tap="syncOpen = true">
+            <view class="mine-data-row__icon"><NoteIcon name="refresh" size="32rpx" /></view>
+            <text class="mine-data-row__label">同步状态</text>
+            <text class="mine-data-row__value" :class="{ 'mine-data-row__value--alert': syncState.pending || syncState.error }">{{ !syncState.online ? '离线保存' : syncState.busy ? '同步中…' : syncState.pending ? syncState.pending + ' 条待同步' : '已同步' }}</text>
+            <NoteIcon name="chevron-right" size="24rpx" />
+          </button>
+          <button v-if="storage.mode === 'cloud' && localNoteCount > 0" class="mine-data-row" @tap="importLocalRecords">
+            <view class="mine-data-row__icon"><NoteIcon name="journal" size="32rpx" /></view>
+            <text class="mine-data-row__label">导入本机记录</text>
+            <text class="mine-data-row__value">{{ localNoteCount }} 条</text>
+            <NoteIcon name="chevron-right" size="24rpx" />
+          </button>
+          <button v-if="canBackup" class="mine-data-row" @tap="openBackup">
+            <view class="mine-data-row__icon"><NoteIcon name="phone" size="32rpx" /></view>
+            <text class="mine-data-row__label">备份到本机</text>
+            <text class="mine-data-row__value">离线副本</text>
+            <NoteIcon name="chevron-right" size="24rpx" />
+          </button>
+          <button class="mine-data-row" @tap="archiveOpen = true">
+            <view class="mine-data-row__icon"><NoteIcon name="time" size="32rpx" /></view>
+            <text class="mine-data-row__label">回收站与编辑历史</text>
+            <NoteIcon name="chevron-right" size="24rpx" />
+          </button>
+        </view>
+        <text class="mine-data-caption">已删除记录和修改前版本保留在这台设备，可随时恢复。</text>
+
+        <text class="mine-version mine-about">时光记事 · 1.0.6</text>
 
         <button v-if="storage.mode === 'cloud'" class="note-btn note-btn--danger mine-logout" @tap="logout">
           <NoteIcon name="logout" size="32rpx" />
@@ -298,6 +321,8 @@ async function confirmMineAction() {
         </button>
       </view>
 
+      <NoteArchive v-model:show="archiveOpen" />
+      <NoteSync v-model:show="syncOpen" />
       <NoteSheet :show="backupOpen" title="备份到本机" @update:show="!backupBusy && (backupOpen = $event)">
         <view class="mine-backup" :aria-busy="backupBusy">
           <text v-if="!backupBusy && !backupDone && !backupError">将当前账号的笔记和图片复制到这台设备。已有本机笔记会保留；备份后切换到本机存储即可离线查看。</text>
@@ -410,24 +435,25 @@ async function confirmMineAction() {
   border-radius: 28rpx;
   box-shadow: var(--note-shadow-sm);
 }
-.mine-import {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 48px;
-  margin: 8px 0 0;
-  padding: 8px 0;
-  border: 0;
-  border-top: 1px solid var(--note-separator);
-  background: transparent;
-  color: var(--note-accent);
-  text-align: left;
-  font-size: var(--note-font-subhead);
+.mine-data-list { padding: 0 16px; }
+.mine-data-row {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  width: 100%; min-height: 56px; margin: 0; padding: 10px 0;
+  border: 0; border-radius: 0; background: transparent; color: var(--note-text-3);
+  text-align: left; line-height: 1.4;
 }
-.mine-import::after { border: 0; }
-.mine-import:active { opacity: .65; }
-.mine-import__count { margin-left: auto; color: var(--note-text-2); font-size: var(--note-font-footnote); }
+.mine-data-row::after { border: 0; }
+.mine-data-row + .mine-data-row::before {
+  content: ''; position: absolute; top: 0; left: 44px; right: 0;
+  height: 1px; background: var(--note-separator); transform: scaleY(.5);
+}
+.mine-data-row:active { background: var(--note-fill-2); }
+.mine-data-row__icon { display: flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; border-radius: 9px; color: var(--note-accent); background: var(--note-accent-soft); }
+.mine-data-row__label { flex: 1; min-width: 0; color: var(--note-text); font-size: var(--note-font-body); }
+.mine-data-row__value { flex: none; color: var(--note-text-2); font-size: var(--note-font-footnote); }
+.mine-data-row__value--alert { color: var(--note-accent); }
+.mine-data-caption { display: block; margin: 8px 12px 0; color: var(--note-text-2); font-size: var(--note-font-caption); line-height: 1.5; }
 .mine-backup { display: grid; gap: 12px; padding: 8px 16px 16px; color: var(--note-text-2); font-size: var(--note-font-subhead); line-height: 1.55; }
 .mine-backup__error { color: var(--note-danger); }
 .mine-backup__submit { width: 100%; }

@@ -8,6 +8,8 @@ import { haptic } from '@/utils/haptic'
 
 const props = defineProps<{
   show: boolean
+  title?: string
+  showCounts?: boolean
   selectedDay: string
   selectedTime?: string
 }>()
@@ -37,7 +39,7 @@ watch(
     const base = props.selectedDay ? parseDayKey(props.selectedDay) : new Date()
     viewYear.value = base.getFullYear()
     viewMonth.value = base.getMonth()
-    if (props.selectedTime === undefined) void loadCounts()
+    if (props.selectedTime === undefined && props.showCounts !== false) void loadCounts()
   }
 )
 
@@ -46,7 +48,7 @@ async function shiftMonth(delta: number) {
   viewYear.value = date.getFullYear()
   viewMonth.value = date.getMonth()
   counts.value = {}
-  if (props.selectedTime === undefined) await loadCounts()
+  if (props.selectedTime === undefined && props.showCounts !== false) await loadCounts()
 }
 
 interface CalendarCell {
@@ -114,7 +116,7 @@ function changeTime(event: { detail: { value: number[] } }) {
 <template>
   <NoteSheet
     :show="show"
-    :title="selectedTime === undefined ? '选择日期' : '记录时间'"
+    :title="title || (selectedTime === undefined ? '选择日期' : '记录时间')"
     :label="selectedTime === undefined ? '选择要查看的日期' : '选择笔记日期和时间'"
     @update:show="emit('update:show', $event)"
   >
@@ -125,7 +127,7 @@ function changeTime(event: { detail: { value: number[] } }) {
         </button>
         <view class="cal__title-group">
           <text class="cal__title">{{ viewYear }}年{{ viewMonth + 1 }}月</text>
-          <text v-if="selectedTime === undefined" class="cal__subtitle">{{ monthTotal }} 条记录</text>
+          <text v-if="selectedTime === undefined && showCounts !== false" class="cal__subtitle">{{ monthTotal }} 条记录</text>
         </view>
         <button class="cal__nav" aria-label="下一个月" @tap="shiftMonth(1)">
           <NoteIcon name="chevron-right" size="34rpx" />
@@ -158,7 +160,7 @@ function changeTime(event: { detail: { value: number[] } }) {
         </button>
       </view>
 
-      <text v-if="selectedTime === undefined" class="cal__summary" role="status">{{ summary }}</text>
+      <text v-if="selectedTime === undefined && showCounts !== false" class="cal__summary" role="status">{{ summary }}</text>
     </view>
 
     <view v-if="selectedTime !== undefined" class="cal__time">

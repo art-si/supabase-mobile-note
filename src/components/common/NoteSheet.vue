@@ -64,6 +64,9 @@ function panelControls() {
   return Array.from(panel?.querySelectorAll<HTMLElement>('button:not([disabled]), uni-button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex="0"]') || []).filter(element => element.getBoundingClientRect().height > 0)
 }
 function onKeydown(event: KeyboardEvent) {
+  const scrims = document.querySelectorAll('.note-sheet__scrim--on')
+  const top = scrims[scrims.length - 1]?.parentElement?.querySelector('.note-sheet__panel')
+  if (top?.id !== panelId) return
   if (event.key === 'Escape') requestClose()
   if (event.key !== 'Tab') return
   const panel = document.getElementById(panelId)

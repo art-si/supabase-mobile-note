@@ -1,3 +1,4 @@
+import { archiveLocal } from './notes'
 import type { Note, NoteDraft } from './types'
 import type { NoteListResult } from './notes'
 import { htmlToPlainText } from '@/utils/richText'
@@ -56,9 +57,12 @@ export function saveLocalBackup(note: Note, previous?: Note): boolean {
   return true
 }
 
-export function listLocalNotes(options: { before?: string; keyword?: string } = {}): NoteListResult {
+export function listLocalNotes(options: { before?: string; keyword?: string; tag?: string; from?: string; to?: string } = {}): NoteListResult {
   const keyword = options.keyword?.trim().toLocaleLowerCase() || ''
   const rows = sortedRows().filter((note) => {
+    if (options.tag && !note.tags.includes(options.tag)) return false
+    const day = dayKey(note.createdAt)
+    if (options.from && day < options.from || options.to && day > options.to) return false
     if (options.before && note.createdAt >= options.before) return false
     return !keyword || `${note.contentText ?? ''} ${note.content} ${note.tags.join(' ')}`.toLocaleLowerCase().includes(keyword)
   })
@@ -111,11 +115,20 @@ export function updateLocalNote(id: string, draft: NoteDraft): Note {
     createdAt: draft.createdAt || previous.createdAt,
     updatedAt: new Date().toISOString()
   }
+  archiveLocal(previous, 'revision')
   rows[index] = note
   writeRows(rows)
   return note
 }
 
 export function deleteLocalNote(id: string) {
-  writeRows(readRows().filter((note) => note.id !== id))
+  const rows = readRows()
+  const previous = rows.find(note => note.id === id)
+  if (previous) archiveLocal(previous, 'deleted')
+  writeRows(rows.filter((note) => note.id !== id))
+}
+
+export function restoreLocalNote(note: Note) {
+  const rows = readRows()
+  writeRows([{ ...note, updatedAt: new Date().toISOString() }, ...rows.filter(row => row.id !== note.id)])
 }

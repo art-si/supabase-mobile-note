@@ -24,7 +24,7 @@ interface ApiErrorDetails {
 }
 
 const TECHNICAL_ERROR_PATTERN =
-  /(?:function|operator|column|relation|record|type).*?(?:does not exist|has no field)|schema cache|postgrest|pgrst\d+|sqlstate|duplicate key value|violates .* constraint|invalid input syntax|failed to run sql query|unexpected token|WECHAT_MP_(?:APPID|SECRET)/i
+  /(?:function|operator|column|relation|record|type).*?(?:does not exist|has no field)|malformed array literal|invalid text representation|22P02|schema cache|postgrest|pgrst\d+|sqlstate|duplicate key value|violates .* constraint|invalid input syntax|failed to run sql query|unexpected token|WECHAT_MP_(?:APPID|SECRET)/i
 const NETWORK_ERROR_PATTERN = /request:fail|failed to fetch|network error|network request failed/i
 
 export class ApiRequestError extends Error {

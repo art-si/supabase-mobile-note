@@ -1,3 +1,4 @@
+import { syncState } from '@/api/notes'
 import { defineStore } from 'pinia'
 import { accountPasswordLogin, refreshToken, signOut, wechatPhoneLogin } from '@/api/supabase'
 import { fetchCloudStorageAccess } from '@/api/storageConfig'
@@ -108,6 +109,7 @@ export const useAuthStore = defineStore('auth', {
     async ensureValidSession(redirect = true) {
       if (isLocalStorageMode()) return true
       this.hydrate()
+      if (this.token && !syncState.online) return true
       if (!this.token) {
         this.clearSession(redirect)
         return false
@@ -146,12 +148,14 @@ export const useAuthStore = defineStore('auth', {
     async requireCloudAccess(): Promise<void> {
       const token = this.token
       if (!token) throw new Error('登录已过期，请重新登录')
+      if (!syncState.online && this.user?.id && uni.getStorageSync('note-offline-authorized:' + this.user.id)) { this.cloudAccessGranted = true; return }
       if (accessCheck?.token === token) return accessCheck.result
       const result = (async () => {
         const access = await fetchCloudStorageAccess(token)
         if (this.token !== token) throw new Error('登录状态已变化，请重新登录')
         this.cloudAccessDenied = access === 'closed' || access === 'denied'
         this.cloudAccessGranted = access === 'allowed'
+        if (this.user?.id) uni.setStorageSync('note-offline-authorized:' + this.user.id, this.cloudAccessGranted)
         if (this.cloudAccessDenied) throw new Error(CLOUD_ACCESS_DENIED)
         if (access !== 'allowed') throw new Error('无法核实云端存储权限，请重新登录')
       })().finally(() => {
@@ -185,7 +189,7 @@ export const useAuthStore = defineStore('auth', {
           this.session = nextSession
           this.persist()
         } catch (error) {
-          this.clearSession(redirect)
+          if (!(error instanceof Error) || !/网络|超时/.test(error.message)) this.clearSession(redirect)
           throw error
         } finally {
           refreshSessionPromise = null

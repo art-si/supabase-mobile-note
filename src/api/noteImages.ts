@@ -134,6 +134,9 @@ export function uploadNoteImage(
   }
   // #endif
 
+  // #ifndef H5
+  if (filePath.startsWith('note-local-image://')) filePath = decodeURIComponent(filePath.slice('note-local-image://'.length))
+  // #endif
   return new Promise((resolve, reject) => {
     const task = uni.uploadFile({
       url,

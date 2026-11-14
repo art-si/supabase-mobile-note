@@ -2,9 +2,4 @@ package com.shiguang.notes;
 
 import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {
-    @Override public void onCreate(android.os.Bundle state) {
-        registerPlugin(NoteSpeechPlugin.class);
-        super.onCreate(state);
-    }
-}
+public class MainActivity extends BridgeActivity {}

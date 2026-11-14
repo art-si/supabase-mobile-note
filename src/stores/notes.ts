@@ -1,9 +1,11 @@
-import { defineStore } from 'pinia'
+/// <reference types="vite/client" />
+import { getUserFacingErrorMessage } from '@/api/supabase'
+import { acceptHMRUpdate, defineStore } from 'pinia'
 import { nextTick } from 'vue'
-import { createNote, deleteNote, listDayCounts, listNotes, listNotesByDay, listNotesForImport, updateNote } from '@/api/notes'
-import { NOTE_IMAGE_SIGN_TTL, removeNoteImages, signNoteImages, uploadNoteImage } from '@/api/noteImages'
+import { syncState, cachedMedia, rememberMedia, createNote, deleteNote, listDayCounts, listNotes, listNotesByDay, listNotesForImport, updateNote } from '@/api/notes'
+import { NOTE_IMAGE_SIGN_TTL, signNoteImages, uploadNoteImage } from '@/api/noteImages'
 import { countLocalNotesByDay, createLocalNote, deleteLocalNote, getAllLocalNotes, listLocalNotes, listLocalNotesByDay, updateLocalNote } from '@/api/localNotes'
-import { clearLocalNoteImageUrlCache, resolveLocalNoteImage } from '@/api/localNoteImages'
+import { clearLocalNoteImageUrlCache, resolveLocalNoteImage, downloadLocalNoteImage } from '@/api/localNoteImages'
 import type { Note, NoteDraft } from '@/api/types'
 import { dayKey, groupNotesByDay, monthKey, monthRange } from '@/utils/format'
 import { getStorageMode } from '@/utils/storageMode'
@@ -42,6 +44,7 @@ interface NotesState {
   loadingMore: boolean
   hasMore: boolean
   error: string
+  filter: { tag: string; from: string; to: string }
   keyword: string
   selectedDay: string
   dayNotes: Note[]
@@ -57,7 +60,7 @@ let loadSequence = 0
 let daySequence = 0
 
 function errorMessage(error: unknown) {
-  return error instanceof Error && error.message ? error.message : '网络异常，请稍后重试'
+  return getUserFacingErrorMessage(error, '暂时无法读取记录，请重试')
 }
 
 export const useNotesStore = defineStore('notes', {
@@ -69,6 +72,7 @@ export const useNotesStore = defineStore('notes', {
     loadingMore: false,
     hasMore: false,
     error: '',
+    filter: { tag: '', from: '', to: '' },
     keyword: '',
     selectedDay: '',
     dayNotes: [],
@@ -177,9 +181,17 @@ export const useNotesStore = defineStore('notes', {
       if (!id) throw new Error('登录已过期，请重新登录')
       return id
     },
+    queueToken() {
+      const auth = useAuthStore()
+      if (!auth.user?.id || !auth.token || !uni.getStorageSync('note-offline-authorized:' + auth.user.id)) {
+        throw new Error('请先联网登录并核实云端授权')
+      }
+      return auth.token
+    },
     async requireToken() {
       if (getStorageMode() === 'local') return ''
       const auth = useAuthStore()
+      if (!syncState.online && auth.token && auth.user?.id) { await auth.requireCloudAccess(); return auth.token }
       const valid = await auth.ensureValidSession()
       if (!valid || !auth.token) throw new Error('登录已过期，请重新登录')
       await auth.requireCloudAccess()
@@ -188,6 +200,12 @@ export const useNotesStore = defineStore('notes', {
     async resolveImages(notes: Note[]) {
       const margin = 60 * 1000
       const now = Date.now()
+      const media = getStorageMode() === 'cloud' ? cachedMedia(this.requireUserId()) : {}
+      for (const path of notes.flatMap(note => note.images)) {
+        const localPath = path.startsWith('note-local-image://') ? path : media[path] || ''
+        if (localPath) this.imageUrls[path] = { url: await resolveLocalNoteImage(localPath), expiresAt: Number.MAX_SAFE_INTEGER }
+      }
+      if (getStorageMode() === 'cloud' && !syncState.online) return
       const paths = [...new Set(notes.flatMap((note) => note.images))].filter((path) => {
         const cached = this.imageUrls[path]
         return !cached || cached.expiresAt < now + margin
@@ -211,18 +229,25 @@ export const useNotesStore = defineStore('notes', {
         const expiresAt = Date.now() + NOTE_IMAGE_SIGN_TTL * 1000
         const entries = Object.entries(signed).map(([path, url]) => [path, { url, expiresAt }])
         this.imageUrls = { ...this.imageUrls, ...Object.fromEntries(entries) }
+        const userId = this.requireUserId()
+        for (const [path, url] of Object.entries(signed)) {
+          if (!cachedMedia(userId)[path]) {
+            try { rememberMedia(userId, path, await downloadLocalNoteImage(url)) }
+            catch (error) { console.warn('[notes] offline image cache unavailable', error) }
+          }
+        }
       } catch {
         // 签名失败时时间轴显示占位图，下拉刷新可重试。
       }
     },
-    async load() {
+    async load(quiet = false) {
       const sequence = ++loadSequence
       this.loading = true
       this.error = ''
       try {
         const result = getStorageMode() === 'local'
-          ? listLocalNotes({ keyword: this.keyword })
-          : await listNotes(await this.requireToken(), this.requireUserId(), { keyword: this.keyword })
+          ? listLocalNotes({ keyword: this.keyword, ...this.filter })
+          : await listNotes(await this.requireToken(), this.requireUserId(), { keyword: this.keyword, ...this.filter })
         if (sequence !== loadSequence) return
         this.notes = result.notes
         this.hasMore = result.hasMore
@@ -230,7 +255,7 @@ export const useNotesStore = defineStore('notes', {
         void this.resolveImages(result.notes)
       } catch (error) {
         if (sequence !== loadSequence) return
-        this.error = errorMessage(error)
+        if (!quiet) this.error = errorMessage(error)
         throw error
       } finally {
         if (sequence === loadSequence) this.loading = false
@@ -242,8 +267,8 @@ export const useNotesStore = defineStore('notes', {
       this.error = ''
       try {
         const result = getStorageMode() === 'local'
-          ? listLocalNotes({ keyword: this.keyword })
-          : await listNotes(await this.requireToken(), this.requireUserId(), { keyword: this.keyword })
+          ? listLocalNotes({ keyword: this.keyword, ...this.filter })
+          : await listNotes(await this.requireToken(), this.requireUserId(), { keyword: this.keyword, ...this.filter })
         this.notes = result.notes
         this.hasMore = result.hasMore
         this.loaded = true
@@ -263,8 +288,8 @@ export const useNotesStore = defineStore('notes', {
         if (!last) return
         const keyword = this.keyword
         const result = getStorageMode() === 'local'
-          ? listLocalNotes({ before: last.createdAt, keyword })
-          : await listNotes(await this.requireToken(), this.requireUserId(), { before: last.createdAt, keyword })
+          ? listLocalNotes({ before: last.createdAt, keyword, ...this.filter })
+          : await listNotes(await this.requireToken(), this.requireUserId(), { before: last.createdAt, keyword, ...this.filter })
         if (keyword !== this.keyword || this.selectedDay) return
         this.notes = [...this.notes, ...result.notes]
         this.hasMore = result.hasMore
@@ -276,15 +301,15 @@ export const useNotesStore = defineStore('notes', {
         this.loadingMore = false
       }
     },
-    async search(keyword: string) {
+    async search(keyword: string, quiet = false) {
       const nextKeyword = keyword.trim()
-      if (nextKeyword !== this.keyword) {
+      if (nextKeyword !== this.keyword && !quiet) {
         this.notes = []
         this.hasMore = false
       }
       this.keyword = nextKeyword
       this.loaded = false
-      await this.load()
+      await this.load(quiet)
     },
     async selectDay(day: string) {
       const sequence = ++daySequence
@@ -355,7 +380,7 @@ export const useNotesStore = defineStore('notes', {
     },
     async create(draft: NoteDraft) {
       const local = getStorageMode() === 'local'
-      const token = local ? '' : await this.requireToken()
+      const token = local ? '' : this.queueToken()
       const note = local ? createLocalNote(draft) : await createNote(token, draft)
       this.invalidateMonths()
       void this.resolveImages([note])
@@ -370,35 +395,29 @@ export const useNotesStore = defineStore('notes', {
     },
     async update(id: string, draft: NoteDraft) {
       const local = getStorageMode() === 'local'
-      const token = local ? '' : await this.requireToken()
-      const previous = [...this.notes, ...this.dayNotes].find((item) => item.id === id)
+      const token = local ? '' : this.queueToken()
       const note = local ? updateLocalNote(id, draft) : await updateNote(token, this.requireUserId(), id, draft)
       this.invalidateMonths()
       this.notes = this.notes.map((item) => (item.id === id ? note : item))
       this.dayNotes = this.dayNotes.map((item) => (item.id === id ? note : item))
       void this.resolveImages([note])
-      const removed = previous?.images.filter((path) => !draft.images.includes(path)) ?? []
-      if (removed.length) {
-        removeNoteImages(token, removed).catch(() => {})
-      }
       return note
     },
     async remove(id: string) {
       const local = getStorageMode() === 'local'
-      const token = local ? '' : await this.requireToken()
-      const previous = [...this.notes, ...this.dayNotes].find((item) => item.id === id)
+      const token = local ? '' : this.queueToken()
       if (local) deleteLocalNote(id)
       else await deleteNote(token, this.requireUserId(), id)
       this.invalidateMonths()
       this.notes = this.notes.filter((item) => item.id !== id)
       this.dayNotes = this.dayNotes.filter((item) => item.id !== id)
-      if (previous?.images.length) {
-        removeNoteImages(token, previous.images).catch(() => {})
-      }
+
     },
     reset() {
       loadSequence += 1
       daySequence += 1
+      syncState.pending = 0
+      syncState.error = ''
       this.notes = []
       this.loaded = false
       this.loading = false
@@ -406,6 +425,7 @@ export const useNotesStore = defineStore('notes', {
       this.loadingMore = false
       this.hasMore = false
       this.error = ''
+      this.filter = { tag: '', from: '', to: '' }
       this.keyword = ''
       this.selectedDay = ''
       this.dayNotes = []
@@ -418,3 +438,8 @@ export const useNotesStore = defineStore('notes', {
     }
   }
 })
+
+// Refresh actions on the existing store when API dependencies change during H5 development.
+// #ifdef H5
+if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useNotesStore, import.meta.hot))
+// #endif

@@ -45,7 +45,7 @@ export async function saveLocalNoteImage(filePath: string): Promise<string> {
     uni.saveFile({
       tempFilePath: filePath,
       success(result) {
-        resolve(result.savedFilePath)
+        resolve(H5_IMAGE_PREFIX + encodeURIComponent(result.savedFilePath))
       },
       fail() {
         reject(new Error('图片保存到本机失败，请检查设备剩余空间'))
@@ -92,7 +92,7 @@ export async function resolveLocalNoteImage(path: string): Promise<string> {
   // #endif
 
   // #ifndef H5
-  return path
+  return path.startsWith(H5_IMAGE_PREFIX) ? decodeURIComponent(path.slice(H5_IMAGE_PREFIX.length)) : path
   // #endif
 }
 
@@ -116,7 +116,7 @@ export async function removeLocalNoteImages(paths: string[]) {
 
     // #ifndef H5
     await new Promise<void>((resolve) => {
-      uni.removeSavedFile({ filePath: path, success: () => resolve(), fail: () => resolve() })
+      uni.removeSavedFile({ filePath: path.startsWith(H5_IMAGE_PREFIX) ? decodeURIComponent(path.slice(H5_IMAGE_PREFIX.length)) : path, success: () => resolve(), fail: () => resolve() })
     })
     // #endif
   }

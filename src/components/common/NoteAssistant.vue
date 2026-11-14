@@ -118,7 +118,7 @@ function sourceLabel(row: AssistantSource) {
         <text v-if="!summary.highlights.length" class="note-ai__empty">{{ summary.count ? '这一天没有可整理的文字内容。' : '这一天还没有云端记录。' }}</text>
         <view v-for="(item, index) in summary.highlights" :key="index" class="note-ai__entry">
           <text class="note-ai__highlight">{{ item.text }}</text>
-          <button v-for="row in item.sources" :key="row.id" class="note-ai__source" @tap="emit('source', row.id)">{{ sourceLabel(row) }}</button>
+          <button v-for="row in item.sources" :key="row.id" class="note-ai__source" @tap="emit('source', row.id)"><text class="note-ai__source-label">{{ sourceLabel(row) }}</text></button>
         </view>
       </template>
       <template v-else>
@@ -137,7 +137,7 @@ function sourceLabel(row: AssistantSource) {
         <template v-if="search">
           <text v-if="!search.rows.length" class="note-ai__empty">没有匹配记录，试试缩短关键词或换个日期。</text>
           <text v-if="search.truncated" class="note-ai__muted">显示最新 30 条，缩小日期范围可找到更早的记录。</text>
-          <button v-for="row in search.rows" :key="row.id" class="note-ai__source" @tap="emit('source', row.id)">{{ sourceLabel(row) }}</button>
+          <button v-for="row in search.rows" :key="row.id" class="note-ai__source" @tap="emit('source', row.id)"><text class="note-ai__source-label">{{ sourceLabel(row) }}</text></button>
         </template>
       </template>
       <text v-if="busy" class="note-ai__muted" role="status">{{ action === 'search' ? '正在搜索…' : '正在整理…' }}</text>
@@ -165,11 +165,12 @@ function sourceLabel(row: AssistantSource) {
 .note-ai__tools, .note-ai__footer { display: flex; gap: 8px; align-items: center; }
 .note-ai__footer .note-btn--primary { flex: 1; }
 .note-ai__submit { width: 100%; }
-.note-ai__link, .note-ai__source { display: block; min-height: 44px; padding: 8px; margin: 0; border: 0; background: transparent; color: var(--note-accent); font-size: var(--note-font-footnote); line-height: 1.45; }
+.note-ai__link, .note-ai__source { display: flex; align-items: center; min-height: 44px; padding: 8px; margin: 0; border: 0; background: transparent; color: var(--note-accent); font-size: var(--note-font-footnote); line-height: 1.45; }
 .note-ai__link::after, .note-ai__source::after { border: 0; }
 .note-ai__link:active, .note-ai__source:active { background: var(--note-fill); }
 .note-ai__remove { margin-left: auto; min-width: 44px; }
 .note-ai__source { width: 100%; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: var(--note-radius-sm); background: var(--note-fill-2); }
+.note-ai__source-label { display: block; line-height: 1.6; padding: 2px 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .note-ai__input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px; border-radius: var(--note-radius-sm); background: var(--note-fill-2); color: var(--note-text); font-size: var(--note-font-subhead); line-height: 1.5; }
 .note-ai__input--query { min-height: 72px; }
 </style>

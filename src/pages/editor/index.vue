@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
 import { onBackPress, onLoad, onUnload } from '@dcloudio/uni-app'
+import { saveLocalNoteImage } from '@/api/localNoteImages'
+import NoteRecordTemplate from '@/components/common/NoteRecordTemplate.vue'
 import NoteIcon from '@/components/common/NoteIcon.vue'
 import NoteTag from '@/components/common/NoteTag.vue'
 import NoteNavBar from '@/components/common/NoteNavBar.vue'
@@ -9,12 +11,6 @@ import NoteSheet from '@/components/common/NoteSheet.vue'
 import NoteCalendar from '@/components/common/NoteCalendar.vue'
 import NoteActionSheet from '@/components/common/NoteActionSheet.vue'
 import NoteAssistant from '@/components/common/NoteAssistant.vue'
-let nativeSpeech = false
-// #ifdef H5
-import { Capacitor } from '@capacitor/core'
-import NoteVoiceInput from '@/components/common/NoteVoiceInput.vue'
-nativeSpeech = Capacitor.getPlatform() === 'android'
-// #endif
 import { createNoteBatch, getCloudNote } from '@/api/notes'
 import type { AssistantEntry } from '@/api/noteAssistant'
 import { useNoteAssistant } from '@/composables/useNoteAssistant'
@@ -78,6 +74,16 @@ const tagOpen = ref(false)
 const imageSourceOpen = ref(false)
 const dateTimeOpen = ref(false)
 const quickOpen = ref(false)
+const templateOpen = ref(false)
+const templateKind = ref('喂奶')
+function openTemplate(kind: string) {
+  if (!['喂奶', '睡眠', '排便', '辅食', '用药'].includes(kind)) { insertPhrase(kind); return }
+  templateKind.value = kind; templateOpen.value = true; hideKeyboard()
+}
+function insertTemplate(text: string, tag: string) {
+  editorCtx.value?.insertText({ text })
+  if (!tags.value.includes(tag) && tags.value.length < MAX_TAGS) tags.value.push(tag)
+}
 const phraseInput = ref('')
 const quickPhrases = ref(readQuickPhrases())
 const draftReady = ref(false)
@@ -86,8 +92,6 @@ const draftRestored = ref(false)
 let draftTimer: ReturnType<typeof setTimeout> | null = null
 const confirmOpen = ref(false)
 const confirmAction = ref<'discard' | 'delete'>('discard')
-const listening = ref(false)
-const voiceMessage = ref('')
 const saving = ref(false)
 const deleting = ref(false)
 const createdAt = ref(new Date().toISOString())
@@ -103,7 +107,6 @@ const timeValue = computed(() => {
 
 const html = ref('')
 const plainText = ref('')
-const voiceAvailable = ref(false)
 const textLength = computed(() => plainText.value.length)
 const formats = ref<Record<string, unknown>>({})
 const editorCtx = ref<EditorContext | null>(null)
@@ -115,25 +118,6 @@ let keySeed = 0
 let persisted = false
 let allowExit = false
 let disposed = false
-
-// #ifdef H5
-interface SpeechResultEvent {
-  resultIndex: number
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>
-}
-interface SpeechRecognitionInstance {
-  lang: string
-  continuous: boolean
-  interimResults: boolean
-  onresult: ((event: SpeechResultEvent) => void) | null
-  onerror: ((event: { error: string }) => void) | null
-  onend: (() => void) | null
-  start(): void
-  stop(): void
-  abort(): void
-}
-let recognition: SpeechRecognitionInstance | null = null
-// #endif
 
 const isEdit = computed(() => Boolean(noteId.value))
 const suggestedTags = computed(() => {
@@ -188,7 +172,6 @@ const keyboardOffset = ref(0)
 let viewportBaseHeight = 0
 const toolbarInset = computed(() => keyboardHeight.value > 0 ? '0px' : 'var(--note-inset-bottom)')
 const emojiBottom = computed(() => `calc(${toolbarBottom.value} + 50px + ${toolbarInset.value})`)
-const voiceBottom = computed(() => `calc(${toolbarBottom.value} + 58px + ${toolbarInset.value})`)
 
 function onKeyboardHeightChange(result: { height: number }) {
   keyboardHeight.value = result.height
@@ -296,7 +279,6 @@ onUnload(() => {
   const root = document.querySelector('#note-editor .ql-editor')
   root?.removeEventListener('input', syncEditorFromDom)
   root?.removeEventListener('compositionend', syncEditorFromDom)
-  recognition?.abort()
   // #endif
   if (!persisted) cleanupUnsavedImages()
 })
@@ -394,7 +376,6 @@ function removePhrase(phrase: string) {
 
 function onEditorReady() {
   // #ifdef H5
-  voiceAvailable.value = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window
   // Android paste/composition can reach the DOM before Quill emits input.
   const root = document.querySelector('#note-editor .ql-editor')
   root?.addEventListener('input', syncEditorFromDom)
@@ -493,79 +474,6 @@ function addSuggestedTag(tag: string) {
   addTag()
 }
 
-function startVoice() {
-  // #ifdef H5
-  if (listening.value) return
-  const speechWindow = window as typeof window & {
-    SpeechRecognition?: new () => SpeechRecognitionInstance
-    webkitSpeechRecognition?: new () => SpeechRecognitionInstance
-  }
-  const Constructor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
-  if (!Constructor) {
-    uni.showToast({ title: '当前浏览器不支持语音输入，请使用键盘输入', icon: 'none' })
-    return
-  }
-  const session = new Constructor()
-  recognition = session
-  session.lang = 'zh-CN'
-  session.continuous = true
-  session.interimResults = true
-  session.onresult = (event) => {
-    if (recognition !== session || disposed) return
-    let interim = ''
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const result = event.results[i]
-      if (!result) continue
-      if (result.isFinal) editorCtx.value?.insertText({ text: result[0].transcript })
-      else interim += result[0].transcript
-    }
-    voiceMessage.value = listening.value ? interim || '正在聆听' : ''
-  }
-  session.onerror = (event) => {
-    if (recognition !== session || disposed || !listening.value) return
-    voiceMessage.value = ''
-    const message = event.error === 'not-allowed' ? '请允许浏览器使用麦克风' : '语音输入中断，请重试'
-    uni.showToast({ title: message, icon: 'none' })
-  }
-  session.onend = () => {
-    if (recognition !== session) return
-    listening.value = false
-    voiceMessage.value = ''
-    recognition = null
-  }
-  try {
-    session.start()
-    listening.value = true
-    voiceMessage.value = '正在聆听，点击麦克风结束'
-  } catch {
-    recognition = null
-    uni.showToast({ title: '无法启动语音输入，请重试', icon: 'none' })
-  }
-  // #endif
-  // #ifndef H5
-  uni.showToast({ title: '当前平台暂不支持语音输入，请使用键盘输入', icon: 'none' })
-  // #endif
-}
-
-function stopVoice() {
-  // #ifdef H5
-  const active = recognition
-  listening.value = false
-  voiceMessage.value = ''
-  if (!active) return
-  try {
-    active.stop()
-  } catch {
-    active.abort()
-    if (recognition === active) recognition = null
-  }
-  // #endif
-  // #ifndef H5
-  listening.value = false
-  voiceMessage.value = ''
-  // #endif
-}
-
 async function requireToken() {
   if (isLocalStorageMode()) return {
   token: '', userId: 'local-device'
@@ -620,6 +528,12 @@ async function selectImageSource(value: string) {
 
 async function startUpload(attachment: Attachment) {
   try {
+    if (storage.mode === 'cloud') {
+      attachment.objectPath = await saveLocalNoteImage(attachment.localPath)
+      attachment.status = 'done'
+      attachment.progress = 100
+      return
+    }
     const { token, userId } = await requireToken()
     const objectPath = await uploadNoteImage(token, userId, attachment.localPath, (percent) => {
       attachment.progress = percent
@@ -646,7 +560,7 @@ function cleanupUnsavedImages() {
   const paths = attachments.value
     .filter((item) => item.objectPath && !original.value?.images.includes(item.objectPath))
     .map((item) => item.objectPath)
-  if (!paths.length) return
+  if (!paths.length || storage.mode === 'cloud') return
   void requireToken()
     .then(({ token }) => removeNoteImages(token, paths))
     .catch(() => {})
@@ -654,7 +568,7 @@ function cleanupUnsavedImages() {
 
 function removeAttachment(attachment: Attachment) {
   attachments.value = attachments.value.filter((item) => item.key !== attachment.key)
-  if (attachment.objectPath && !original.value?.images.includes(attachment.objectPath)) {
+  if (storage.mode === 'local' && attachment.objectPath && !original.value?.images.includes(attachment.objectPath)) {
     void requireToken()
       .then(({ token }) => removeNoteImages(token, [attachment.objectPath]))
       .catch(() => {})
@@ -724,7 +638,7 @@ async function save() {
     persisted = true
     clearTextDraft()
     haptic('success')
-    uni.showToast({ title: '已保存', icon: 'none', duration: 1000 })
+    uni.showToast({ title: storage.mode === 'cloud' ? '已保存到本机，正在同步' : '已保存', icon: 'none', duration: 1000 })
     await navigateToPreviousPage()
   } catch (error) {
     uni.showToast({ title: getUserFacingErrorMessage(error, '保存失败，请稍后重试'), icon: 'none' })
@@ -787,7 +701,7 @@ async function confirmEditorAction() {
     persisted = true
     clearTextDraft()
     haptic('success')
-    uni.showToast({ title: '已删除', icon: 'none', duration: 1000 })
+    uni.showToast({ title: '已移入回收站', icon: 'none', duration: 1000 })
     await navigateToPreviousPage()
   } catch (error) {
     uni.showToast({ title: getUserFacingErrorMessage(error, '删除失败，请稍后重试'), icon: 'none' })
@@ -848,7 +762,8 @@ function keepDraftAndExit() {
             @statuschange="onStatusChange"
           />
           <view v-if="!plainText.trim() && !isEdit" class="editor-quick-start" aria-label="快速开始记录">
-            <button v-for="phrase in quickPhrases" :key="phrase" :disabled="!editorCtx" @mousedown.prevent @tap="insertPhrase(phrase)">{{ phrase }}</button>
+            <button v-for="phrase in quickPhrases" :key="phrase" :disabled="!editorCtx" @mousedown.prevent @tap="openTemplate(phrase.replace(/[:：]$/, ''))">{{ phrase }}</button>
+            <button :disabled="!editorCtx" @mousedown.prevent @tap="openTemplate('用药')">用药</button>
           </view>
           <view class="editor-input-actions">
             <text v-if="draftStatus" class="editor-draft-status" role="status">{{ draftStatus }}</text>
@@ -897,10 +812,7 @@ function keepDraftAndExit() {
         </button>
       </view>
 
-      <view v-if="voiceMessage" class="editor-voice" :style="{ bottom: voiceBottom }" role="status" aria-live="polite">
-        <text>{{ voiceMessage }}</text>
-        <button v-if="listening" class="editor-voice__stop" aria-label="立即结束语音输入" @tap="stopVoice">结束</button>
-      </view>
+
 
       <view v-if="emojiOpen" class="editor-emoji" :style="{ bottom: emojiBottom }">
         <NoteEmojiPanel @pick="onEmojiPick" @close="emojiOpen = false" />
@@ -956,23 +868,10 @@ function keepDraftAndExit() {
         </view>
         <button class="editor-tool" aria-label="常用短语" @mousedown.prevent @tap="hideKeyboard(); quickOpen = true"><NoteIcon name="quick" size="40rpx" /></button>
         <button v-if="aiAvailable && !isEdit" class="editor-tool" aria-label="AI 整理"
-          :disabled="attachments.length > 0 || saving || listening" @mousedown.prevent @tap="openAi">
+          :disabled="attachments.length > 0 || saving" @mousedown.prevent @tap="openAi">
           <NoteIcon name="sparkles" size="40rpx" />
         </button>
         <view class="editor-toolbar__spacer" />
-        <!-- #ifdef H5 -->
-        <NoteVoiceInput v-if="aiAvailable && nativeSpeech" @text="text => editorCtx?.insertText({ text })" />
-        <!-- #endif -->
-        <button v-if="storage.mode === 'cloud' && voiceAvailable && keyboardHeight === 0 && !nativeSpeech"
-          class="editor-tool"
-          :class="{ 'editor-tool--active': listening }"
-          :aria-pressed="listening"
-          :aria-label="listening ? '结束语音输入' : '语音输入'"
-          @mousedown.prevent
-          @tap="listening ? stopVoice() : startVoice()"
-        >
-          <NoteIcon name="mic" size="42rpx" />
-        </button>
 
         <button
           v-if="keyboardHeight > 0"
@@ -1004,7 +903,7 @@ function keepDraftAndExit() {
       <NoteActionSheet
         :show="confirmOpen && confirmAction === 'delete'"
         title="删除笔记？"
-        description="删除后无法恢复。"
+        description="记录将移入这台设备的回收站，可在设置中恢复。"
         :items="[{ value: 'confirm', label: '删除这条笔记', icon: 'trash', danger: true }]"
         @update:show="confirmOpen = $event"
         @select="confirmEditorAction"
@@ -1023,6 +922,7 @@ function keepDraftAndExit() {
         @select="$event === 'draft' ? keepDraftAndExit() : confirmEditorAction()"
       />
 
+      <NoteRecordTemplate v-model:show="templateOpen" :kind="templateKind" @insert="insertTemplate" />
       <NoteSheet v-model:show="quickOpen" title="常用短语" label="选择或编辑常用短语">
         <view class="editor-sheet">
           <text class="editor-sheet__description">点击插入，内容可继续修改。</text>
@@ -1523,42 +1423,6 @@ function keepDraftAndExit() {
 .editor-tool--active {
   color: var(--note-accent);
   background: var(--note-accent-soft);
-}
-
-.editor-voice {
-  position: fixed;
-  left: calc(12px + var(--note-inset-left));
-  right: calc(12px + var(--note-inset-right));
-  z-index: 37;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  padding: 14rpx 16rpx 14rpx 24rpx;
-  border: 1rpx solid var(--note-separator);
-  border-radius: 999rpx;
-  color: var(--note-text);
-  background: var(--note-material-thick);
-  box-shadow: var(--note-shadow-md);
-  font-size: var(--note-font-footnote);
-}
-
-.editor-voice__stop {
-  flex: none;
-  min-width: 88rpx;
-  height: 64rpx;
-  margin: 0;
-  padding: 0 20rpx;
-  border: 0;
-  border-radius: 999rpx;
-  color: var(--note-accent-contrast);
-  background: var(--note-accent);
-  font-size: var(--note-font-caption);
-  font-weight: 700;
-}
-
-.editor-voice__stop::after {
-  border: 0;
 }
 
 .editor-sheet {
