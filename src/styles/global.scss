@@ -131,6 +131,17 @@ textarea:focus-visible {
 }
 
 /* 原生按钮统一控件。所有可点区域不小于 44pt。 */
+.note-toolbar-action {
+  display: flex; align-items: center; justify-content: center;
+  flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  margin: 0; padding: 0; border: 0; border-radius: 50%; line-height: 1;
+  color: var(--note-accent); background: transparent;
+  transition: background-color var(--note-duration-fast) var(--note-ease), transform var(--note-duration-fast) var(--note-ease);
+}
+.note-toolbar-action::after { border: 0; }
+.note-toolbar-action:active { background: var(--note-fill-2); transform: scale(.94); }
+.note-toolbar-action[disabled] { opacity: .4; }
+
 .note-btn {
   display: flex;
   align-items: center;

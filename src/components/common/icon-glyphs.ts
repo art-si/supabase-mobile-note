@@ -30,6 +30,7 @@ export const iconGlyphs = {
   'info': '\uf431',
   'warning': '\uf33b',
   'refresh': '\uf116',
+  'download': '\uf30a',
   'chevron-right': '\uf285',
   'journal': '\uf444',
   'sparkles': '\uf589',

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import uniPlugin from '@dcloudio/vite-plugin-uni'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 const uni = (uniPlugin as unknown as { default?: typeof uniPlugin }).default || uniPlugin
@@ -18,6 +18,17 @@ const noJekyllPlugin = () => ({
     const outputPath = resolve(outputOptions.dir, '.nojekyll')
     mkdirSync(dirname(outputPath), { recursive: true })
     writeFileSync(outputPath, '')
+  }
+})
+
+// Uni-app does not bundle a native WeChat component referenced only in pages.json.
+const miniScreenshotPlugin = () => ({
+  name: 'mini-screenshot-component',
+  writeBundle(outputOptions: { dir?: string }) {
+    if (process.env.UNI_PLATFORM !== 'mp-weixin' || !outputOptions.dir) return
+    const target = resolve(outputOptions.dir, 'wxcomponents/wxml2canvas')
+    cpSync(resolve('node_modules/wxml2canvas-2d/miniprogram_dist'), target, { recursive: true })
+    cpSync(resolve('node_modules/wxml2canvas-2d/LICENSE'), resolve(target, 'LICENSE'))
   }
 })
 
@@ -44,5 +55,5 @@ export default defineConfig({
       }
     }
   },
-  plugins: [uni(), noJekyllPlugin()]
+  plugins: [uni(), noJekyllPlugin(), miniScreenshotPlugin()]
 })

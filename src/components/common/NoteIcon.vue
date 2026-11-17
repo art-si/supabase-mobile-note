@@ -20,10 +20,11 @@ const iconSize = computed(() => (typeof props.size === 'number' ? `${props.size}
 <template>
   <view
     class="note-icon"
+    :class="{ 'note-icon--refresh': props.name === 'refresh' }"
     :style="{ width: iconSize, height: iconSize, fontSize: iconSize, color: props.color || 'inherit' }"
     aria-hidden="true"
   >
-    <text class="note-icon__glyph">{{ iconGlyphs[props.name] }}</text>
+    <text class="note-icon__glyph wxml2canvas-item" :data-icon="iconGlyphs[props.name].charCodeAt(0).toString(16)">{{ iconGlyphs[props.name] }}</text>
   </view>
 </template>
 
@@ -45,4 +46,7 @@ const iconSize = computed(() => (typeof props.size === 'number' ? `${props.size}
   line-height: 1;
   -webkit-font-smoothing: antialiased;
 }
+
+/* The clockwise arrow's ink sits about 1px above the center of its font square. */
+.note-icon--refresh { position: relative; top: 1px; }
 </style>

@@ -10,7 +10,10 @@
       "path": "pages/timeline/index",
       "style": {
         "navigationStyle": "custom",
-        "enablePullDownRefresh": true
+        "enablePullDownRefresh": true,
+        "usingComponents": {
+          "wxml2canvas": "/wxcomponents/wxml2canvas/index"
+        }
       }
     },
     {

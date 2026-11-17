@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBackPress, onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onResize, onShow, onUnload } from '@dcloudio/uni-app'
 import NoteFilters from '@/components/common/NoteFilters.vue'
+import NoteTimelineExport from '@/components/common/NoteTimelineExport.vue'
 import NoteActionSheet from '@/components/common/NoteActionSheet.vue'
 import NoteCalendar from '@/components/common/NoteCalendar.vue'
 import NoteEmpty from '@/components/common/NoteEmpty.vue'
@@ -39,6 +40,9 @@ const SEARCH_DEBOUNCE = 280
 
 const booted = ref(false)
 const scrolled = ref(false)
+const capturing = ref(false)
+const loadedImages = ref(new Set<string>())
+const exportReady = computed(() => store.activeNotes.every(note => note.images.every(path => loadedImages.value.has(path))))
 const filtersOpen = ref(false)
 const calendarShow = ref(false)
 const searchOpen = ref(false)
@@ -404,42 +408,42 @@ function previewNoteImage(note: Note, index: number) {
   <wd-config-provider :theme="themeName">
     <view
       class="page tl-page"
-      :class="[themeClass, { 'note-dark': isDark, 'tl-page--search': searchOpen, 'tl-page--ai-search': searchOpen && aiAvailable }]"
+      :data-export-ready="exportReady"
+      :class="[themeClass, { 'note-dark': isDark, 'tl-page--search': searchOpen, 'tl-page--ai-search': searchOpen && aiAvailable, 'tl-page--capturing': capturing }]"
       :style="{ '--note-safe-bottom': `${safeBottom}px`, '--note-status-inset': `${statusInset}px` }"
     >
-      <view class="tl-nav note-material--thick" :class="{ 'tl-nav--edge': scrolled || searchOpen }">
-        <button v-if="!scrolled && !searchOpen" class="weather-trigger" :aria-label="`${weather.city?.name || '当前位置'}今日天气：${weather.headerLabel}${weather.fresh && weather.error ? '，缓存' : ''}，查看详情`" @tap="weatherShow = true">
-          <NoteIcon :name="weather.icon" size="36rpx" />
-          <text v-if="store.selectedDay !== today && weather.fresh" class="weather-trigger__meta">今日</text>
-          <text class="weather-trigger__label" :class="{ 'weather-trigger__label--report': weather.fresh }">{{ weather.headerLabel }}</text>
-          <text v-if="weather.fresh && weather.error" class="weather-trigger__meta">缓存</text>
+      <view class="tl-nav note-material--thick wxml2canvas-item" :class="{ 'tl-nav--edge': scrolled || searchOpen }">
+        <button v-if="(!scrolled || capturing) && !searchOpen" class="weather-trigger" :aria-label="`${weather.city?.name || '当前位置'}今日天气：${weather.headerLabel}${weather.fresh && weather.error ? '，缓存' : ''}，查看详情`" @tap="weatherShow = true">
+          <NoteIcon id="weather-icon" class="wxml2canvas-item" data-component="true" :name="weather.icon" size="36rpx" />
+          <text v-if="store.selectedDay !== today && weather.fresh" class="weather-trigger__meta wxml2canvas-item" data-text="今日">今日</text>
+          <text class="weather-trigger__label wxml2canvas-item" :data-text="weather.headerLabel" :class="{ 'weather-trigger__label--report': weather.fresh }">{{ weather.headerLabel }}</text>
+          <text v-if="weather.fresh && weather.error" class="weather-trigger__meta wxml2canvas-item" data-text="缓存">缓存</text>
         </button>
-        <text v-else class="tl-nav__title">{{ navTitle }}</text>
+        <text v-else class="tl-nav__title wxml2canvas-item" :data-text="navTitle">{{ navTitle }}</text>
         <view class="tl-nav__actions">
           <button
-            class="tl-icon-btn"
-            :class="{ 'tl-icon-btn--on': calendarShow || Boolean(store.selectedDay) }"
+            class="note-toolbar-action"
             aria-label="打开日历，按日期查看"
             @tap="calendarShow = true"
           >
-            <NoteIcon name="calendar" size="40rpx" />
+            <NoteIcon id="toolbar-calendar" class="wxml2canvas-item" data-component="true" name="calendar" :size="20" />
           </button>
           <button
-            class="tl-icon-btn"
-            :class="{ 'tl-icon-btn--on': searchOpen }"
+            class="note-toolbar-action"
             aria-label="搜索笔记"
             @tap="openSearch"
           >
-            <NoteIcon name="search" size="40rpx" />
+            <NoteIcon id="toolbar-search" class="wxml2canvas-item" data-component="true" name="search" :size="20" />
           </button>
-          <button class="tl-icon-btn" aria-label="刷新记录" :disabled="store.activeLoading" @tap="refreshTimeline">
-            <NoteIcon name="refresh" size="40rpx" />
+          <NoteTimelineExport id="timeline-export" class="wxml2canvas-item" data-component="true" :disabled="store.activeLoading || cloudDenied" @capture="capturing = $event" />
+          <button class="note-toolbar-action" aria-label="刷新记录" :disabled="store.activeLoading" @tap="refreshTimeline">
+            <NoteIcon id="toolbar-refresh" class="wxml2canvas-item" data-component="true" name="refresh" :size="20" />
           </button>
         </view>
       </view>
 
-      <view v-if="searchOpen" class="tl-searchbar note-material--thick" :class="{ 'tl-searchbar--ai': aiAvailable }">
-        <view class="note-field tl-searchbar__field">
+      <view v-if="searchOpen" class="tl-searchbar note-material--thick wxml2canvas-item" :class="{ 'tl-searchbar--ai': aiAvailable }">
+        <view class="note-field tl-searchbar__field wxml2canvas-item">
           <NoteIcon name="search" size="32rpx" class="note-field__icon" />
           <input
             v-model="searchInput"
@@ -470,12 +474,12 @@ function previewNoteImage(note: Note, index: number) {
       </view>
 
       <view class="tl-body">
-        <view v-if="!searchOpen" class="tl-hero">
-          <text class="tl-hero__eyebrow">{{ heroEyebrow }}</text>
-          <text class="tl-hero__title">{{ heroTitle }}</text>
+        <view v-if="!searchOpen" class="tl-hero wxml2canvas-item">
+          <text class="tl-hero__eyebrow wxml2canvas-item" :data-text="heroEyebrow">{{ heroEyebrow }}</text>
+          <text class="tl-hero__title wxml2canvas-item" :data-text="heroTitle">{{ heroTitle }}</text>
           <view class="tl-hero__detail">
-            <text class="tl-hero__meta">{{ heroMeta }}</text>
-            <button v-if="aiAvailable && store.dayNotes.length && !store.activeLoading" class="tl-ai-link" aria-label="查看当天小结" @tap="openAi('summary')">当天小结</button>
+            <text class="tl-hero__meta wxml2canvas-item" :data-text="heroMeta">{{ heroMeta }}</text>
+            <button v-if="aiAvailable && store.dayNotes.length && !store.activeLoading" class="tl-ai-link wxml2canvas-item" data-text="当天小结" aria-label="查看当天小结" @tap="openAi('summary')">当天小结</button>
           </view>
 
         </view>
@@ -493,7 +497,7 @@ function previewNoteImage(note: Note, index: number) {
                 v-for="item in stripDays"
                 :id="`strip-${item.key}`"
                 :key="item.key"
-                class="tl-strip__day"
+                class="tl-strip__day wxml2canvas-item"
                 :class="{
                   'tl-strip__day--on': store.selectedDay === item.key,
                   'tl-strip__day--today': item.isToday,
@@ -503,15 +507,15 @@ function previewNoteImage(note: Note, index: number) {
                 :aria-label="`${formatDayKey(item.key)}，${item.count} 条记录`"
                 @tap="onStripPick(item)"
               >
-                <text class="tl-strip__weekday">{{ item.weekday }}</text>
-                <text class="tl-strip__num">{{ item.day }}</text>
-                <view class="tl-strip__dot" :class="{ 'tl-strip__dot--on': item.count > 0 }" />
+                <text class="tl-strip__weekday wxml2canvas-item" :data-text="item.weekday">{{ item.weekday }}</text>
+                <text class="tl-strip__num wxml2canvas-item" :data-text="item.day">{{ item.day }}</text>
+                <view class="tl-strip__dot wxml2canvas-item" :class="{ 'tl-strip__dot--on': item.count > 0 }" />
               </button>
             </view>
           </scroll-view>
         </view>
 
-        <view v-if="store.keyword" class="tl-filter">
+        <view v-if="store.keyword" class="tl-filter wxml2canvas-item">
           <NoteIcon :name="store.keyword ? 'search' : 'calendar'" size="28rpx" class="tl-filter__icon" />
           <text class="tl-filter__text">
             {{ store.keyword ? `关键词「${store.keyword}」` : formatDayKey(store.selectedDay) }}
@@ -551,7 +555,7 @@ function previewNoteImage(note: Note, index: number) {
         />
 
         <NoteEmpty
-          v-else-if="showEmpty"
+          v-else-if="showEmpty" id="timeline-empty" class="wxml2canvas-item" data-component="true"
           :icon="emptyIcon"
           :title="emptyTitle"
           :description="emptyDesc"
@@ -561,16 +565,17 @@ function previewNoteImage(note: Note, index: number) {
 
         <template v-else>
           <view v-for="group in store.activeGroups" :key="group.key" class="tl-day">
-            <view v-if="!store.selectedDay" class="tl-day__head note-material">
-              <text class="tl-day__label">{{ group.label }}</text>
-              <text class="tl-day__date">{{ formatDayKey(group.key) }}</text>
-              <text class="tl-day__count">{{ group.notes.length }} 条</text>
+            <view v-if="!store.selectedDay" class="tl-day__head note-material wxml2canvas-item">
+              <text class="tl-day__label wxml2canvas-item" :data-text="group.label">{{ group.label }}</text>
+              <text class="tl-day__date wxml2canvas-item" :data-text="formatDayKey(group.key)">{{ formatDayKey(group.key) }}</text>
+              <text class="tl-day__count wxml2canvas-item" :data-text="group.notes.length + ' 条'">{{ group.notes.length }} 条</text>
             </view>
 
             <view class="tl-day__list">
               <view v-for="note in group.notes" :key="note.id" class="tl-entry">
                 <view class="tl-entry__rail" aria-hidden="true">
-                  <view class="tl-entry__time"><text>{{ formatTime(note.createdAt) }}</text></view>
+                  <view class="tl-entry__time wxml2canvas-item"><text class="wxml2canvas-item" :data-text="formatTime(note.createdAt)">{{ formatTime(note.createdAt) }}</text></view>
+                  <view class="tl-entry__line wxml2canvas-item" />
                 </view>
                 <view class="tl-card">
                   <button
@@ -583,12 +588,12 @@ function previewNoteImage(note: Note, index: number) {
                   >
                     <rich-text
                       v-if="noteText(note)"
-                      class="tl-card__rich"
+                      class="tl-card__rich wxml2canvas-item" :data-text="noteText(note)"
                       :nodes="renderNoteHtml(note.content, store.keyword)"
                     />
-                    <text v-else class="tl-card__photo-label">图片笔记</text>
+                    <text v-else class="tl-card__photo-label wxml2canvas-item" data-text="图片笔记">图片笔记</text>
                     <view v-if="note.tags?.length" class="tl-card__tags">
-                      <NoteTag v-for="tag in note.tags" :key="tag" :label="tag" />
+                      <NoteTag v-for="tag in note.tags" :key="tag" :id="`tag-${note.id}-${note.tags.indexOf(tag)}`" class="wxml2canvas-item" data-component="true" :label="tag" />
                     </view>
                   </button>
 
@@ -608,11 +613,12 @@ function previewNoteImage(note: Note, index: number) {
                     >
                       <image
                         v-if="store.imageUrl(path)"
-                        class="tl-media__img"
+                        class="tl-media__img wxml2canvas-item"
                         :src="store.imageUrl(path)"
                         mode="widthFix"
                         :alt="`${formatDayKey(group.key)} 笔记的第 ${imageIndex + 1} 张图片`"
-                        lazy-load
+                        :lazy-load="!capturing"
+                        @load="loadedImages.add(path)"
                       />
                       <view v-else class="tl-media__placeholder">
                         <NoteIcon name="image" size="40rpx" />
@@ -626,8 +632,8 @@ function previewNoteImage(note: Note, index: number) {
 
           <view class="tl-footer">
             <text v-if="store.loadingMore">正在加载更早的记录…</text>
-            <text v-else-if="store.selectedDay">这一天的记录已全部显示</text>
-            <text v-else-if="!store.hasMore">已经到底了 · 共 {{ store.notes.length }} 条</text>
+            <text v-else-if="store.selectedDay" class="wxml2canvas-item" data-text="这一天的记录已全部显示">这一天的记录已全部显示</text>
+            <text v-else-if="!store.hasMore" class="wxml2canvas-item" :data-text="`已经到底了 · 共 ${store.notes.length} 条`">已经到底了 · 共 {{ store.notes.length }} 条</text>
           </view>
         </template>
       </view>
@@ -647,7 +653,10 @@ function previewNoteImage(note: Note, index: number) {
         @select="onSelectDay"
       />
 
-      <NoteTabBar active="timeline" />
+      <NoteTabBar id="timeline-tabbar" class="wxml2canvas-item" data-component="true" active="timeline" />
+      <!-- #ifdef MP-WEIXIN -->
+      <wxml2canvas id="timeline-screenshot" container-class="tl-page" />
+      <!-- #endif -->
     </view>
   </wd-config-provider>
 </template>
@@ -693,6 +702,13 @@ function previewNoteImage(note: Note, index: number) {
 
   padding-bottom: calc(var(--note-tabbar-height) + var(--note-inset-bottom) + 40rpx);
   background: var(--note-surface);
+}
+
+.tl-page--capturing {
+  position: relative;
+  .tl-nav, .tl-searchbar { position: absolute; }
+  :deep(.note-tabbar) { position: absolute; }
+  .tl-day__head { position: relative; top: auto; }
 }
 
 .tl-page--search {
@@ -746,40 +762,12 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-nav__actions {
+  gap: 0;
   display: flex;
   flex: none;
   align-items: center;
 }
 
-.tl-icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 80rpx;
-  height: 80rpx;
-  min-width: 44px;
-  min-height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--note-accent);
-  background: transparent;
-  transition:
-    background-color var(--note-duration-fast) var(--note-ease),
-    transform var(--note-duration-fast) var(--note-ease);
-}
-
-.tl-icon-btn:active {
-  background: var(--note-fill-2);
-  transform: scale(0.92);
-}
-
-.tl-icon-btn--on {
-  color: var(--note-accent);
-}
-
-.tl-icon-btn::after,
 .tl-strip__day::after,
 .tl-media__item::after,
 .tl-searchbar__clear::after,
@@ -1109,10 +1097,10 @@ function previewNoteImage(note: Note, index: number) {
   align-items: center;
   align-self: stretch;
 }
-.tl-entry__rail::after {
-  content: ''; flex: 1; width: 3rpx; margin: 6px 0 -8rpx; background: var(--note-accent);
+.tl-entry__line {
+  flex: 1; width: 3rpx; margin: 6px 0 -8rpx; background: var(--note-accent);
 }
-.tl-entry:last-child .tl-entry__rail::after {
+.tl-entry:last-child .tl-entry__line {
   display: none;
 }
 .tl-entry__time {

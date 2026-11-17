@@ -6,10 +6,10 @@ const emit = defineEmits<{ remove: [] }>()
 </script>
 
 <template>
-  <view class="note-tag" :class="{ 'note-tag--removable': removable }">
+  <view class="note-tag wxml2canvas-item" :class="{ 'note-tag--removable': removable }">
     <view class="note-tag__content">
-      <text class="note-tag__hash" aria-hidden="true">#</text>
-      <text class="note-tag__label">{{ label }}</text>
+      <text class="note-tag__hash wxml2canvas-item" data-text="#" aria-hidden="true">#</text>
+      <text class="note-tag__label wxml2canvas-item" :data-text="label">{{ label }}</text>
     </view>
     <button v-if="removable" class="note-tag__remove" :aria-label="`移除标签 ${label}`" @tap="emit('remove')">
       <NoteIcon name="close" size="24rpx" />

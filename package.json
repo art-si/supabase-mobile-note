@@ -1,6 +1,6 @@
 {
   "name": "note-timeline-uni",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -30,8 +30,10 @@
     "@dcloudio/uni-shared": "3.0.0-alpha-1000920260626810",
     "@dcloudio/uni-stat": "3.0.0-alpha-1000920260626810",
     "@wot-ui/ui": "2.3.2",
+    "html2canvas-pro": "2.6.4",
     "pinia": "3.0.4",
-    "vue": "3.4.21"
+    "vue": "3.4.21",
+    "wxml2canvas-2d": "1.3.8"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

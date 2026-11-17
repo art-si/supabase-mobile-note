@@ -259,11 +259,11 @@ function matches(row: Note, options: { before?: string; keyword?: string; tag?: 
     (!options.tag || row.tags.includes(options.tag)) &&
     (!options.from || day >= options.from) && (!options.to || day <= options.to)
 }
-export async function listNotes(token: string, id: string, options: {before?: string; keyword?: string; tag?: string; from?: string; to?: string} = {}) {
+export async function listNotes(token: string, id: string, options: {before?: string; offset?: number; keyword?: string; tag?: string; from?: string; to?: string} = {}) {
   if (syncState.online) {
     await syncNotes(token, id)
     const result = await remote.listNotes(token, id, options)
-    if (!result.hasMore && !options.before && !options.keyword && !options.tag && !options.from && !options.to) {
+    if (!result.hasMore && !options.offset && !options.before && !options.keyword && !options.tag && !options.from && !options.to) {
       const snapshot = read(id)
       const pending = new Set(snapshot.changes.map(item => item.note.id))
       snapshot.rows = snapshot.rows.filter(row => pending.has(row.id))
@@ -276,7 +276,8 @@ export async function listNotes(token: string, id: string, options: {before?: st
     return { ...result, notes: rows.filter(row => matches(row, options)).sort((a,b) => b.createdAt.localeCompare(a.createdAt)) }
   }
   const rows = cachedNotes(id).filter(row => matches(row, options)).sort((a,b) => b.createdAt.localeCompare(a.createdAt))
-  return { notes: rows.slice(0,20), hasMore: rows.length > 20 }
+  const offset = options.offset || 0
+  return { notes: rows.slice(offset, offset + 20), hasMore: rows.length > offset + 20 }
 }
 export async function listNotesByDay(token: string, id: string, day: string) {
   if (syncState.online) {

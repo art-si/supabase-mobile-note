@@ -313,7 +313,7 @@ async function confirmMineAction() {
         </view>
         <text class="mine-data-caption">已删除记录和修改前版本保留在这台设备，可随时恢复。</text>
 
-        <text class="mine-version mine-about">时光记事 · 1.0.6</text>
+        <text class="mine-version mine-about">时光记事 · 1.0.7</text>
 
         <button v-if="storage.mode === 'cloud'" class="note-btn note-btn--danger mine-logout" @tap="logout">
           <NoteIcon name="logout" size="32rpx" />

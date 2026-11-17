@@ -92,6 +92,26 @@ export const useNotesStore = defineStore('notes', {
     imageUrl: (state) => (path: string) => state.imageUrls[path]?.url ?? ''
   },
   actions: {
+    /** Read every matching page without changing the visible timeline or its scroll position. */
+    async exportSnapshot(): Promise<Note[]> {
+      const mode = getStorageMode()
+      const userId = mode === 'cloud' ? this.requireUserId() : ''
+      if (mode === 'cloud' && !syncState.online) throw new Error('请联网后导出，确保记录和图片完整')
+      const options = this.selectedDay
+        ? { from: this.selectedDay, to: this.selectedDay }
+        : { keyword: this.keyword, ...this.filter }
+      const notes = new Map<string, Note>()
+      for (let offset = 0; ; offset += 20) {
+        const token = mode === 'cloud' ? await this.requireToken() : ''
+        if (getStorageMode() !== mode || mode === 'cloud' && this.requireUserId() !== userId) throw new Error('账号已切换，请重新导出')
+        const page = mode === 'local' ? listLocalNotes({ ...options, offset })
+          : await listNotes(token, userId, { ...options, offset })
+        if (getStorageMode() !== mode || mode === 'cloud' && this.requireUserId() !== userId) throw new Error('账号已切换，请重新导出')
+        for (const note of page.notes) notes.set(note.id, note)
+        if (!page.hasMore) break
+      }
+      return [...notes.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+    },
     async importLocalToCloud(token: string, userId: string, onProgress?: (progress: LocalImportProgress) => void): Promise<LocalImportResult> {
       if (!token || !userId) throw new Error('登录已过期，请重新登录后继续导入')
       const localNotes = getAllLocalNotes()

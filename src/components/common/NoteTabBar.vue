@@ -31,7 +31,7 @@ function compose() {
 </script>
 
 <template>
-  <view class="note-tabbar note-material--thick" :style="{ '--note-safe-bottom': `${safeBottom}px` }" role="navigation" aria-label="主导航">
+  <view class="note-tabbar note-material--thick wxml2canvas-item" :style="{ '--note-safe-bottom': `${safeBottom}px` }" role="navigation" aria-label="主导航">
     <button
       class="note-tabbar__item"
       :class="{ 'note-tabbar__item--active': active === 'timeline' }"
@@ -39,12 +39,12 @@ function compose() {
       :aria-label="items[0]!.label"
       @tap="go('timeline')"
     >
-      <NoteIcon :name="items[0]!.icon" size="44rpx" />
-      <text class="note-tabbar__label">{{ items[0]!.label }}</text>
+      <NoteIcon id="tab-timeline" class="wxml2canvas-item" data-component="true" :name="items[0]!.icon" size="44rpx" />
+      <text class="note-tabbar__label wxml2canvas-item" :data-text="items[0]!.label">{{ items[0]!.label }}</text>
     </button>
 
-    <button class="note-tabbar__compose" aria-label="写一条新笔记" @tap="compose">
-      <NoteIcon name="add" size="44rpx" />
+    <button class="note-tabbar__compose wxml2canvas-item" aria-label="写一条新笔记" @tap="compose">
+      <NoteIcon id="tab-add" class="wxml2canvas-item" data-component="true" name="add" size="44rpx" />
     </button>
 
     <button
@@ -54,8 +54,8 @@ function compose() {
       :aria-label="items[1]!.label"
       @tap="go('mine')"
     >
-      <NoteIcon :name="items[1]!.icon" size="44rpx" />
-      <text class="note-tabbar__label">{{ items[1]!.label }}</text>
+      <NoteIcon id="tab-settings" class="wxml2canvas-item" data-component="true" :name="items[1]!.icon" size="44rpx" />
+      <text class="note-tabbar__label wxml2canvas-item" :data-text="items[1]!.label">{{ items[1]!.label }}</text>
     </button>
   </view>
 </template>

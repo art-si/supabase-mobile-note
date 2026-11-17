@@ -57,7 +57,7 @@ export function saveLocalBackup(note: Note, previous?: Note): boolean {
   return true
 }
 
-export function listLocalNotes(options: { before?: string; keyword?: string; tag?: string; from?: string; to?: string } = {}): NoteListResult {
+export function listLocalNotes(options: { before?: string; offset?: number; keyword?: string; tag?: string; from?: string; to?: string } = {}): NoteListResult {
   const keyword = options.keyword?.trim().toLocaleLowerCase() || ''
   const rows = sortedRows().filter((note) => {
     if (options.tag && !note.tags.includes(options.tag)) return false
@@ -66,7 +66,8 @@ export function listLocalNotes(options: { before?: string; keyword?: string; tag
     if (options.before && note.createdAt >= options.before) return false
     return !keyword || `${note.contentText ?? ''} ${note.content} ${note.tags.join(' ')}`.toLocaleLowerCase().includes(keyword)
   })
-  return { notes: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE }
+  const offset = options.offset || 0
+  return { notes: rows.slice(offset, offset + PAGE_SIZE), hasMore: rows.length > offset + PAGE_SIZE }
 }
 
 export function listLocalNotesByDay(day: string): Note[] {

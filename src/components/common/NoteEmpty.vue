@@ -20,14 +20,14 @@ const emit = defineEmits<{ action: [] }>()
 
 <template>
   <view class="note-empty">
-    <view class="note-empty__badge">
-      <NoteIcon :name="icon" size="56rpx" />
+    <view class="note-empty__badge wxml2canvas-item">
+      <NoteIcon id="empty-icon" class="wxml2canvas-item" data-component="true" :name="icon" size="56rpx" />
     </view>
-    <text class="note-empty__title">{{ title }}</text>
-    <text v-if="description" class="note-empty__desc">{{ description }}</text>
+    <text class="note-empty__title wxml2canvas-item" :data-text="title">{{ title }}</text>
+    <text v-if="description" class="note-empty__desc wxml2canvas-item" :data-text="description">{{ description }}</text>
     <button
       v-if="actionText"
-      class="note-btn note-btn--secondary note-empty__action"
+      class="note-btn note-btn--secondary note-empty__action wxml2canvas-item" :data-text="actionText"
       role="button"
       tabindex="0"
       @tap="emit('action')"

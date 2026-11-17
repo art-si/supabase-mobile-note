@@ -35,13 +35,14 @@ export async function listNotesForImport(token: string, userId: string, dates: s
 export async function listNotes(
   token: string,
   userId: string,
-  options: { before?: string; keyword?: string; tag?: string; from?: string; to?: string } = {}
+  options: { before?: string; offset?: number; keyword?: string; tag?: string; from?: string; to?: string } = {}
 ): Promise<NoteListResult> {
   const params: Record<string, string | number | boolean | undefined> = {
     select: '*',
     user_id: `eq.${userId}`,
     order: 'created_at.desc,id.desc',
-    limit: PAGE_SIZE + 1
+    limit: PAGE_SIZE + 1,
+    offset: options.offset
   }
   if (options.tag) params.tags = 'cs.{' + JSON.stringify(options.tag) + '}'
   const conditions = [options.from ? 'created_at.gte.' + dayRange(options.from).from : '', options.to ? 'created_at.lt.' + dayRange(options.to).to : ''].filter(Boolean)
