@@ -33,6 +33,7 @@ const account = ref('')
 const password = ref('')
 const rememberPassword = ref(false)
 const loading = ref(false)
+const checking = ref(true)
 const error = ref('')
 const closed = computed(() => !storage.loading && !storage.configError && !storage.cloudAvailable)
 const invalidField = ref<'account' | 'password' | ''>('')
@@ -41,7 +42,12 @@ const stage = ref<'login' | 'import'>('login')
 const importing = computed(() => stage.value === 'import')
 const importProgress = ref<LocalImportProgress | null>(null)
 const importFailed = ref(false)
-const buttonLabel = computed(() => loading.value ? stage.value === 'import' ? '正在导入…' : '正在登录…' : importFailed.value ? '继续导入' : '登录云端')
+const buttonLabel = computed(() => {
+  if (loading.value && importing.value) return '正在导入…'
+  if (checking.value) return '正在检查云端…'
+  if (loading.value) return '正在登录…'
+  return importFailed.value ? '继续导入' : '登录云端'
+})
 const importPercent = computed(() => importProgress.value?.total ? importProgress.value.completed / importProgress.value.total * 100 : 0)
 const importDetail = computed(() => {
   const progress = importProgress.value
@@ -107,24 +113,30 @@ onLoad(async () => {
     }
     restoreCredentials()
   } finally {
+    checking.value = false
     loading.value = false
   }
 })
 
 async function finishCloudEntry() {
   await auth.requireCloudAccess()
+  let message = ''
   if (uni.getStorageSync('note-pending-local-import') === 'yes') {
     stage.value = 'import'
     const result = await notes.importLocalToCloud(auth.token, auth.user?.id || '', progress => { importProgress.value = progress })
     uni.removeStorageSync('note-pending-local-import')
-    const message = !result.total ? '当前设备没有可导入的本机记录' : result.added
+    message = !result.total ? '当前设备没有可导入的本机记录' : result.added
       ? `已新增 ${result.added} 条，云端已有 ${result.existing} 条`
       : `已核对，${result.existing} 条记录均已在云端`
-    uni.showToast({ title: message, icon: 'none', duration: 3500 })
   } else {
     uni.removeStorageSync('note-pending-local-import')
   }
-  uni.reLaunch({ url: '/pages/timeline/index' })
+  uni.reLaunch({
+    url: '/pages/timeline/index',
+    success: () => {
+      if (message) uni.showToast({ title: message, icon: 'none', duration: 3500 })
+    }
+  })
 }
 
 function persistCredentials(acc: string, secret: string) {
@@ -181,27 +193,6 @@ async function submit() {
   }
 }
 
-// #ifdef MP-WEIXIN
-async function onWechatPhone(event: { detail?: { code?: string } }) {
-  const code = event.detail?.code
-  if (!code) {
-    error.value = '已取消微信授权'
-    return
-  }
-  if (loading.value || closed.value) return
-  error.value = ''
-  loading.value = true
-  try {
-    await auth.loginWithWechatPhone(code)
-    await finishCloudEntry()
-  } catch (loginError) {
-    if (auth.cloudAccessDenied) stage.value = 'login'
-    error.value = getUserFacingErrorMessage(loginError, '微信登录失败，请稍后重试')
-  } finally {
-    loading.value = false
-  }
-}
-// #endif
 </script>
 
 <template>
@@ -251,10 +242,7 @@ async function onWechatPhone(event: { detail?: { code?: string } }) {
             <text class="login-import__hint">本机原始记录会保留，已完成的记录不会重复导入。</text>
           </view>
           <text v-if="error && !invalidField" class="login-error" role="alert">{{ error }}</text>
-          <wd-button type="primary" size="large" block class="login-submit" :disabled="loading || closed" :loading="loading" @click="submit">{{ buttonLabel }}</wd-button>
-          <!-- #ifdef MP-WEIXIN -->
-          <wd-button type="primary" variant="soft" size="large" block class="login-wechat" :disabled="loading || closed" open-type="getPhoneNumber" @getphonenumber="onWechatPhone"><NoteIcon name="wechat" size="36rpx" />微信手机号登录</wd-button>
-          <!-- #endif -->
+          <wd-button type="primary" size="large" block class="login-submit" :aria-busy="loading" :aria-disabled="loading || closed" :disabled="closed" :loading="loading" @click="submit">{{ buttonLabel }}</wd-button>
           <button class="login-local" :disabled="loading" @tap="startLocalMode">暂不登录，使用本机</button>
           <text class="login-hint">本机笔记只保存在当前设备</text>
         </view>
@@ -265,6 +253,8 @@ async function onWechatPhone(event: { detail?: { code?: string } }) {
 
 <style scoped lang="scss">
 .login-page {
+  --wot-input-disabled-color: var(--note-text-2);
+  --wot-checkbox-opacity-disabled: .76;
   display: flex;
   justify-content: center;
   padding: calc(clamp(24px, 6vh, 64px) + var(--note-inset-top)) calc(40rpx + var(--note-inset-right)) calc(48rpx + var(--note-inset-bottom)) calc(40rpx + var(--note-inset-left));
@@ -287,7 +277,7 @@ async function onWechatPhone(event: { detail?: { code?: string } }) {
   margin-bottom: 36rpx;
 }
 .login-brand__name {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-size: var(--note-font-subhead);
   font-weight: 700;
   letter-spacing: .06em;
@@ -371,17 +361,17 @@ async function onWechatPhone(event: { detail?: { code?: string } }) {
   color: var(--note-text-2);
   font-size: var(--note-font-caption);
 }
-.login-submit, .login-wechat {
+.login-submit {
   margin-top: 24rpx;
 }
-:deep(.login-submit), :deep(.login-wechat) {
+:deep(.login-submit) {
   min-height: 48px;
   height: 48px;
   border-radius: var(--note-radius-md);
   font-size: var(--note-font-body);
   font-weight: 600;
 }
-:deep(.login-submit:not([disabled])) {
+:deep(.login-submit:not(.is-disabled)) {
   background: var(--note-accent-finish);
   color: var(--note-accent-contrast);
   box-shadow: var(--note-shadow-accent);
@@ -397,13 +387,13 @@ async function onWechatPhone(event: { detail?: { code?: string } }) {
   border: 0;
   border-radius: var(--note-radius-md);
   background: transparent;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-size: var(--note-font-subhead);
 }
 .login-local::after {
   border: 0;
 }
-.login-local:active {
+.login-local:active:not([disabled]) {
   background: var(--note-fill);
 }
 .login-hint {

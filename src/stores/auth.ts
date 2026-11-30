@@ -1,6 +1,6 @@
 import { syncState } from '@/api/notes'
 import { defineStore } from 'pinia'
-import { accountPasswordLogin, refreshToken, signOut, wechatPhoneLogin } from '@/api/supabase'
+import { accountPasswordLogin, refreshToken, signOut } from '@/api/supabase'
 import { fetchCloudStorageAccess } from '@/api/storageConfig'
 import { getAccountProfile, type AccountProfile } from '@/api/account'
 import type { Session } from '@/api/types'
@@ -80,7 +80,7 @@ export const useAuthStore = defineStore('auth', {
       }
       try {
         const cachedProfile: unknown = uni.getStorageSync('note-account-profile')
-        const value: unknown = typeof cachedProfile === 'string' ? JSON.parse(cachedProfile) : cachedProfile
+        const value: unknown = typeof cachedProfile === 'string' && cachedProfile ? JSON.parse(cachedProfile) : cachedProfile
         if (value && typeof value === 'object' && 'userId' in value && value.userId === this.user?.id &&
           'avatar' in value && (value.avatar === null || typeof value.avatar === 'string') &&
           'nickName' in value && typeof value.nickName === 'string') {
@@ -156,21 +156,14 @@ export const useAuthStore = defineStore('auth', {
         this.cloudAccessDenied = access === 'closed' || access === 'denied'
         this.cloudAccessGranted = access === 'allowed'
         if (this.user?.id) uni.setStorageSync('note-offline-authorized:' + this.user.id, this.cloudAccessGranted)
-        if (this.cloudAccessDenied) throw new Error(CLOUD_ACCESS_DENIED)
+        if (access === 'closed') throw new Error('云端存储暂未开放，你可以继续使用本机存储。')
+        if (access === 'denied') throw new Error(CLOUD_ACCESS_DENIED)
         if (access !== 'allowed') throw new Error('无法核实云端存储权限，请重新登录')
       })().finally(() => {
         if (accessCheck?.token === token) accessCheck = null
       })
       accessCheck = { token, result }
       return result
-    },
-    async loginWithWechatPhone(phoneCode: string) {
-      this.session = normalizeSession(await wechatPhoneLogin(phoneCode))
-      this.profile = null
-      this.cloudAccessDenied = false
-      this.cloudAccessGranted = false
-      this.persist()
-      return this.session
     },
     async refreshSession(redirect = true) {
       if (refreshSessionPromise) return refreshSessionPromise

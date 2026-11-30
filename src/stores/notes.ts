@@ -2,7 +2,8 @@
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { nextTick } from 'vue'
-import { syncState, cachedMedia, rememberMedia, createNote, deleteNote, listDayCounts, listNotes, listNotesByDay, listNotesForImport, updateNote } from '@/api/notes'
+import { syncState, syncNotes, pendingNotes, cachedMedia, rememberMedia, createNote, deleteNote, listDayCounts, listNotes, listNotesByDay, listNotesForImport, updateNote } from '@/api/notes'
+import { createNote as insertCloudNote } from '@/api/remoteNotes'
 import { NOTE_IMAGE_SIGN_TTL, signNoteImages, uploadNoteImage } from '@/api/noteImages'
 import { countLocalNotesByDay, createLocalNote, deleteLocalNote, getAllLocalNotes, listLocalNotes, listLocalNotesByDay, updateLocalNote } from '@/api/localNotes'
 import { clearLocalNoteImageUrlCache, resolveLocalNoteImage, downloadLocalNoteImage } from '@/api/localNoteImages'
@@ -143,8 +144,15 @@ export const useNotesStore = defineStore('notes', {
       const backupPrefix = `cloud-backup-${userId}-`
       const backupCloudId = (note: Note) => note.id.startsWith(backupPrefix) && note.backupSourceUpdatedAt === note.updatedAt
         ? note.id.slice(backupPrefix.length) : ''
+      const receiptIds = new Set(Object.values(receipts).map(receipt => receipt.cloudId))
+      // Older versions recorded a receipt as soon as a write entered the offline queue.
+      const pendingImport = () => pendingNotes(userId).some(change => receiptIds.has(change.note.id))
+      if (receiptIds.size && pendingImport()) {
+        await syncNotes(token, userId)
+        if (pendingImport()) throw new Error('上次导入的记录仍待同步，请联网后重试')
+      }
       const candidates = await listNotesForImport(token, userId, localNotes.map(note => note.createdAt), [
-        ...Object.values(receipts).map(receipt => receipt.cloudId), ...localNotes.map(backupCloudId).filter(Boolean)
+        ...receiptIds, ...localNotes.map(backupCloudId).filter(Boolean)
       ])
       const available = new Map(candidates.map(note => [note.id, note]))
       const result: LocalImportResult = { added: 0, existing: 0, total: localNotes.length }
@@ -182,7 +190,7 @@ export const useNotesStore = defineStore('notes', {
         }
         progress.phase = 'note'
         onProgress?.({ ...progress })
-        const saved = await createNote(token, {
+        const saved = await insertCloudNote(token, {
           content: note.content,
           mood: note.mood,
           images,

@@ -55,7 +55,8 @@ function getApiErrorDetails(data: unknown): ApiErrorDetails {
       (value): value is string => typeof value === 'string' && Boolean(value.trim())
     )
     return {
-      code: typeof payload.code === 'string' ? payload.code : undefined,
+      code: typeof payload.error_code === 'string' ? payload.error_code :
+        typeof payload.code === 'string' ? payload.code : undefined,
       message: message || ''
     }
   }
@@ -183,19 +184,54 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   })
 }
 
-// 复用 TMS 已部署的 driver-auth：邮箱直接登录，手机号经 sys_user 解析为邮箱后登录。
-export async function accountPasswordLogin(account: string, password: string) {
-  return request<Session>('/functions/v1/driver-auth', {
-    method: 'POST',
-    body: { type: 'password', account, password }
-  })
-}
-
-export async function wechatPhoneLogin(phoneCode: string) {
-  return request<Session>('/functions/v1/driver-auth', {
-    method: 'POST',
-    body: { type: 'wechat-phone', phoneCode }
-  })
+// 与 Web 管理端共用账号准入和密码校验，笔记云端授权由 get_note_cloud_access 单独检查。
+export async function accountPasswordLogin(account: string, password: string): Promise<Session> {
+  const identifier = account.trim()
+  let session: Session | undefined
+  try {
+    if (identifier.includes('@')) {
+      const email = identifier.toLowerCase()
+      const status = await request<{ allowed?: boolean }>('/functions/v1/check_user_status', {
+        method: 'POST', body: { email }
+      })
+      if (status?.allowed !== true) throw new Error('当前账号暂时无法登录，请联系管理员')
+      session = await request<Session>('/auth/v1/token?grant_type=password', {
+        method: 'POST', body: { email, password }
+      })
+    } else {
+      const result = await request<{ session?: Session }>('/functions/v1/login-with-phone', {
+        method: 'POST', body: { phone: identifier, password }
+      })
+      session = result?.session
+    }
+  } catch (error) {
+    if (error instanceof ApiRequestError) {
+      const messages: Record<string, string> = {
+        invalid_credentials: '账号或密码错误',
+        AMBIGUOUS_ACCOUNT: '手机号对应多个账号，请使用邮箱登录',
+        user_banned: '账号已停用，请联系管理员',
+        user_deactivated: '账号已注销，请联系管理员',
+        email_not_confirmed: '请先验证邮箱后再登录',
+        captcha_failed: '账号验证未通过，请联系管理员',
+        user_not_provisioned: '当前账号暂时无法登录，请联系管理员',
+        role_not_assigned: '当前账号尚未分配角色，请联系管理员',
+        role_inactive: '当前账号没有可用角色，请联系管理员',
+        tenant_disabled: '所属租户已停用，请联系管理员',
+        tenant_expired: '所属租户已到期，请联系管理员',
+        tenant_not_started: '所属租户尚未启用，请联系管理员'
+      }
+      const message = error.code && messages[error.code]
+      if (message) throw new Error(message)
+      if (error.code && !['over_request_rate_limit', 'SERVICE_NOT_CONFIGURED'].includes(error.code)) {
+        throw new Error('登录服务暂时不可用，请稍后重试')
+      }
+    }
+    throw error
+  }
+  if (!session?.access_token || !session.refresh_token || !session.user?.id) {
+    throw new Error('登录服务未返回有效会话，请重试')
+  }
+  return session
 }
 
 export async function refreshToken(refreshToken: string) {

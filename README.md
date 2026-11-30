@@ -4,7 +4,7 @@ Apple Design 风格的时间轴记事本。骨架来自 `supabase-mobile-tms-dri
 
 ## 功能
 
-- 双存储模式：新安装默认本机存储，笔记仅保存在当前设备且无需登录；管理端参数设置可开放 Supabase 云端选项，之后每台设备由使用者自行选择，云端模式使用邮箱 / 手机号登录并沿用 TMS 已部署的 `driver-auth`
+- 新安装默认使用本机存储。云端使用与 Web 管理端相同的邮箱或手机号及密码登录。管理员在「系统管理 → 参数设置 → 时光记事存储模式」选择全部用户、指定租户或指定人员。登录后由 `get_note_cloud_access` 根据当前账号判定云端资格。
 - 本机笔记可离线打开。应用在后台读取公开云端配置；切换云端时可选择是否导入本机记录，导入中会显示条数与图片进度
 - 已授权的云端账号可以从「设置 → 备份到本机」复制笔记和图片，之后切换本机存储可离线查看。重复备份只更新未在本机改过的副本，不覆盖本机编辑。
 - 时间轴首页：按日分组、搜索、下拉刷新、分页加载；点日历按钮按日筛选。授权定位后，顶部展示当前位置的天气和温度，离线时标记缓存；城市选择作为定位不可用时的备用入口
@@ -45,6 +45,12 @@ pnpm icons:build      # 重新生成图标字体
 pnpm font:css         # 重新生成内嵌 UI 字体 CSS
 ```
 
+### 鸿蒙手机和平板
+
+鸿蒙工程位于 `harmony/`，支持 HarmonyOS NEXT 5.0（API 12）及以上。ArkWeb 从应用包加载 H5 页面、字体、图标和 Quill，断网也能打开本机记录。系统选图、拍照、大致位置和长图保存使用鸿蒙的授权或选择器。本机笔记和图片归当前应用的数据目录。
+
+使用 DevEco Studio 26.0.0 和配套 HarmonyOS SDK。安装前端依赖后执行 `pnpm harmony:sync`，再用 DevEco Studio 打开 `harmony/` 运行 `entry`。修改 H5 后重新执行同步命令。命令行构建时将 DevEco 的 `tools/hvigor/bin` 加入 PATH，将 `DEVECO_SDK_HOME` 指向 DevEco 的 `sdk`，然后执行 `pnpm build:harmony`。HAP 输出到 `harmony/entry/build/default/outputs/default/`。真机安装需要在 DevEco 的 Signing Configs 中配置对应设备的签名。
+
 ### Android 手机测试包
 
 测试包使用 Capacitor 加载打包进应用的 H5 页面，支持 Android 7.0 及以上；这是用于真机验证的调试包。手机应用与浏览器各自保存本机笔记，卸载应用或清除应用数据会删除应用内的本机笔记。
@@ -64,7 +70,7 @@ cd android
 
 Android 系统栏使用 Capacitor 注入的 `--safe-area-inset-*` 与 CSS `env()` 合并计算，三键导航、手势导航和横屏侧边安全区共用这套间距。微信小程序的自定义顶部栏另外避让原生菜单胶囊。
 
-覆盖更新时保持包名 `com.shiguang.notes` 与上述签名不变，递增 `android/app/build.gradle` 的 `versionCode`，并同步应用版本。直接安装新版即可保留本机笔记，无需卸载。当前版本为 1.0.7（107），与已交付的 1.0（1）使用同一证书。旧包及新包的证书 SHA-256 均应为 `b963c4b6517b0e0684203bd856fba0a3f4e0635930edb15503b1d621c195226e`。
+覆盖更新时保持包名 `com.shiguang.notes` 与上述签名不变，递增 `android/app/build.gradle` 的 `versionCode`，并同步应用版本。直接安装新版即可保留本机笔记，无需卸载。当前版本为 1.0.7（108），与已交付的 1.0（1）使用同一证书。旧包及新包的证书 SHA-256 均应为 `39c6ddf89820b34bd34f6a942536f06f02bc6983d63178c65baba86a6aa76d56`。
 
 
 仅在用户明确要求打包时生成 APK。正式发布仍需规划签名及发布流程。

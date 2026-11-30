@@ -10,9 +10,9 @@ try {
   await page.goto('http://localhost:5173')
   await page.locator('.tl-strip').waitFor()
   const result = await page.evaluate(async () => {
-    const { createAndroidBackHandler } = await import('/src/utils/androidBack.ts')
+    const { createNativeBackHandler } = await import('/src/utils/nativeBack.ts')
     let exits = 0
-    const back = createAndroidBackHandler(async () => { exits++ })
+    const back = createNativeBackHandler(async () => { exits++ })
     uni.previewImage({ urls: ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhCYAAAAASUVORK5CYII='] })
     await new Promise(resolve => setTimeout(resolve, 200))
     await back()

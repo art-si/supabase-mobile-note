@@ -1,19 +1,22 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import uniPlugin from '@dcloudio/vite-plugin-uni'
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 const uni = (uniPlugin as unknown as { default?: typeof uniPlugin }).default || uniPlugin
 
-/**
- * GitHub Pages 会将以下划线开头的资源交给 Jekyll 处理；此标记可禁用该行为。
- * 使用构建钩子确保每次 H5 打包的根目录都会包含 .nojekyll。
- */
-const noJekyllPlugin = () => ({
-  name: 'h5-nojekyll',
-  apply: 'build' as const,
+const h5OutputPlugin = (): Plugin => ({
+  name: 'note-h5-output',
+  apply: 'build',
+  enforce: 'post',
+  outputOptions(options) {
+    // Uni-app names third-party chunks after ../node_modules. Harmony omits dotfiles from rawfile.
+    if (process.env.UNI_CUSTOM_SCRIPT === 'harmony-web') options.chunkFileNames = 'assets/chunk-[hash].js'
+    return options
+  },
   writeBundle(outputOptions: { dir?: string }) {
     if (process.env.UNI_PLATFORM !== 'h5' || !outputOptions.dir) return
+    if (process.env.UNI_CUSTOM_SCRIPT === 'harmony-web') return
 
     const outputPath = resolve(outputOptions.dir, '.nojekyll')
     mkdirSync(dirname(outputPath), { recursive: true })
@@ -36,7 +39,7 @@ export default defineConfig({
   // 使用相对资源路径，兼容 https://<user>.github.io/<repository>/ 形式的 GitHub Pages。
   base: process.env.UNI_PLATFORM === 'h5' ? './' : '/',
   server: {
-    watch: { ignored: ['**/.artifacts/**', '**/artifacts/**', '**/android/**'] }
+    watch: { ignored: ['**/.artifacts/**', '**/artifacts/**', '**/android/**', '**/harmony/**'] }
   },
   css: {
     preprocessorOptions: {
@@ -55,5 +58,5 @@ export default defineConfig({
       }
     }
   },
-  plugins: [uni(), noJekyllPlugin(), miniScreenshotPlugin()]
+  plugins: [uni(), h5OutputPlugin(), miniScreenshotPlugin()]
 })

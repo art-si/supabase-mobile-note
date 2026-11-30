@@ -226,7 +226,13 @@ async function confirmMineAction() {
                 :aria-pressed="theme.preset === preset.id"
                 @tap="theme.selectPreset(preset.id)"
               >
-                <NoteIcon v-if="theme.preset === preset.id" name="check" size="28rpx" color="var(--note-accent-contrast)" />
+                <!-- #ifdef MP-WEIXIN -->
+                <view v-if="theme.preset === preset.id" class="mine-swatch__check">
+                <!-- #endif -->
+                  <NoteIcon v-if="theme.preset === preset.id" name="check" size="28rpx" color="var(--note-accent-contrast)" />
+                <!-- #ifdef MP-WEIXIN -->
+                </view>
+                <!-- #endif -->
               </button>
             </view>
           </view>
@@ -359,6 +365,8 @@ async function confirmMineAction() {
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/weixin';
+
 .mine-page {
   padding-bottom: calc(var(--note-tabbar-height) + var(--note-inset-bottom) + 48rpx);
   background: radial-gradient(ellipse at 90% 0%, rgba(var(--note-accent-rgb), .09), transparent 65%) top / 100% 300px no-repeat, var(--note-bg);
@@ -379,6 +387,7 @@ async function confirmMineAction() {
 }
 
 .mine-account__avatar {
+  --note-disabled-fill: var(--note-accent-soft);
   flex: none;
   display: grid;
   place-items: center;
@@ -388,7 +397,7 @@ async function confirmMineAction() {
   border-radius: 50%;
   background: var(--note-accent-soft);
   box-shadow: 0 0 0 3px var(--note-surface), 0 0 0 4px rgba(var(--note-accent-rgb), .20);
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-size: var(--note-font-title3);
   font-weight: 600;
   margin: 0;
@@ -449,10 +458,10 @@ async function confirmMineAction() {
 }
 .mine-data-row:active { background: var(--note-fill-2); }
 .mine-data-row__icon { display: flex; align-items: center; justify-content: center; flex: none;
-  width: 32px; height: 32px; border-radius: 9px; color: var(--note-accent); background: var(--note-accent-soft); }
+  width: 32px; height: 32px; border-radius: 9px; color: var(--note-accent-text); background: var(--note-accent-soft); }
 .mine-data-row__label { flex: 1; min-width: 0; color: var(--note-text); font-size: var(--note-font-body); }
 .mine-data-row__value { flex: none; color: var(--note-text-2); font-size: var(--note-font-footnote); }
-.mine-data-row__value--alert { color: var(--note-accent); }
+.mine-data-row__value--alert { color: var(--note-accent-text); }
 .mine-data-caption { display: block; margin: 8px 12px 0; color: var(--note-text-2); font-size: var(--note-font-caption); line-height: 1.5; }
 .mine-backup { display: grid; gap: 12px; padding: 8px 16px 16px; color: var(--note-text-2); font-size: var(--note-font-subhead); line-height: 1.55; }
 .mine-backup__error { color: var(--note-danger); }
@@ -482,7 +491,7 @@ async function confirmMineAction() {
 }
 
 .mine-storage-option--active {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 
 .mine-storage-option__copy {
@@ -590,7 +599,7 @@ async function confirmMineAction() {
   content: '';
 }
 
-.mine-swatch > * {
+@include weixin.selector('.mine-swatch > *', '.mine-swatch__check') {
   position: relative;
 }
 

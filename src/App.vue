@@ -6,7 +6,7 @@ import { useStorageModeStore } from '@/stores/storageMode'
 import { useDarkMode } from '@/composables/useDarkMode'
 // #ifdef H5
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
-import { createAndroidBackHandler } from '@/utils/androidBack'
+import { createNativeBackHandler } from '@/utils/nativeBack'
 import { App as NativeApp } from '@capacitor/app'
 // #endif
 
@@ -25,6 +25,9 @@ watch(
     root.classList.toggle('note-appearance-dark', dark)
     root.classList.toggle('note-appearance-light', !dark)
     root.style.colorScheme = dark ? 'dark' : 'light'
+    // #ifdef HARMONY_SHELL
+    window.NoteHarmony?.setDark(dark)
+    // #endif
     if (Capacitor.getPlatform() === 'android') {
       void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
         .catch((error) => console.warn('system bar appearance update failed', error))
@@ -65,7 +68,17 @@ onLaunch(() => {
 
   // #ifdef H5
   if (Capacitor.getPlatform() === 'android') {
-    void NativeApp.addListener('backButton', createAndroidBackHandler(() => NativeApp.exitApp()))
+    void NativeApp.addListener('backButton', createNativeBackHandler(() => NativeApp.exitApp()))
+  }
+  // #endif
+  // #ifdef HARMONY_SHELL
+  const host = window.NoteHarmony
+  if (host) {
+    const back = createNativeBackHandler(() => host.exitApp())
+    window.addEventListener('note-system-back', event => {
+      event.preventDefault()
+      void back()
+    })
   }
   // #endif
   void ensureSession()

@@ -11,4 +11,4 @@
 - Expected MCP URL: `https://mcp.supabase.com/mcp?project_ref=ckbftoopuyophiebamwy&features=database,debugging,development,docs`.
 - Prefer Supabase MCP `search_docs`, `execute_sql`, and `get_advisors` for database work. Verify every DDL/DML change with a read query.
 - If Supabase MCP tools are unavailable, use the Supabase CLI (`supabase db query --linked`) as a fallback. The remote database carries the TMS migration history; never run `supabase db pull`, `migration repair`, or `db push` from this repository, and apply note-app schema changes with direct SQL instead.
-- Login reuses the deployed `driver-auth` Edge Function (email or phone + password via `sys_user`); do not fork or modify it from this repository.
+- Login follows the Web platform account flow. Check email account status with `check_user_status` before Supabase password sign-in, and use `login-with-phone` for phone and password. Cloud storage eligibility comes from `get_note_cloud_access` and the administrator’s `note.storage.mode` configuration.

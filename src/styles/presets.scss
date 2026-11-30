@@ -40,11 +40,13 @@ $palettes: (
 @mixin light-palette($preset) {
   $accent: map.get($preset, light);
   @include palette($accent, map.get($preset, rgb), #ffffff, #000000, color.mix(#ffffff, $accent, 88%));
+  --note-accent-text: #{color.mix(#000000, $accent, 8%)};
 }
 
 @mixin dark-palette($preset) {
   $accent: map.get($preset, dark);
   @include palette($accent, map.get($preset, rgb-dark), #1c1c1e, #ffffff, color.change($accent, $alpha: 0.18));
+  --note-accent-text: #{color.mix(#ffffff, $accent, 32%)};
   @if $accent == #5e5ce6 {
     --note-accent-contrast: #ffffff;
     --note-accent-finish: linear-gradient(155deg, #{$accent}, #{color.mix(#000000, $accent, 18%)});

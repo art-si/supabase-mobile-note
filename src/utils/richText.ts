@@ -1,4 +1,6 @@
 const TAG_PATTERN = /<[a-z][^>]*>/i
+/** Stored with generated notes so their source survives sync, backup and image export. */
+export const AI_NOTE_LABEL = '<p data-note-origin="ai">AI 生成</p>'
 
 export function escapeHtml(value: string) {
   return value
@@ -54,7 +56,8 @@ export function renderNoteHtml(content: string, keyword = '') {
 }
 
 export function editorInitialHtml(content: string) {
-  return isRichHtml(content) ? content : legacyToHtml(content)
+  const body = content.startsWith(AI_NOTE_LABEL) ? content.slice(AI_NOTE_LABEL.length) : content
+  return isRichHtml(body) ? body : legacyToHtml(body)
 }
 
 export function htmlToPlainText(html: string) {

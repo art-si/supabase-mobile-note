@@ -39,34 +39,10 @@
         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       }
       .app-boot__mark {
-        position: relative;
         width: 60px;
         height: 60px;
         border-radius: 14px;
-        background: #007aff;
         box-shadow: 0 12px 28px rgba(0, 122, 255, 0.28);
-      }
-      .app-boot__mark::before {
-        position: absolute;
-        left: 18px;
-        top: 12px;
-        bottom: 12px;
-        width: 2px;
-        border-radius: 1px;
-        background: rgba(255, 255, 255, 0.55);
-        content: "";
-      }
-      .app-boot__mark::after {
-        position: absolute;
-        left: 14px;
-        top: 16px;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 16px 0 rgba(255, 255, 255, 0.85), 14px 8px 0 -2px rgba(255, 255, 255, 0.6);
-        content: "";
-        animation: app-boot-pulse 1.4s ease-in-out infinite;
       }
       .app-boot strong {
         color: #1c1c1e;
@@ -86,30 +62,13 @@
         .app-boot strong {
           color: #f5f5f7;
         }
-        .app-boot__mark {
-          background: #0a84ff;
-        }
-      }
-      @keyframes app-boot-pulse {
-        0%,
-        100% {
-          opacity: 0.55;
-        }
-        50% {
-          opacity: 1;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .app-boot__mark::after {
-          animation: none;
-        }
       }
     </style>
   </head>
   <body>
     <div id="app">
       <div class="app-boot" aria-live="polite">
-        <div class="app-boot__mark"></div>
+        <img class="app-boot__mark" src="/src/static/favicon.svg" alt="" width="60" height="60" />
         <strong>时光记事</strong>
         <span>正在打开时间轴…</span>
       </div>

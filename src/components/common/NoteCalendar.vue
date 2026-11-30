@@ -165,7 +165,11 @@ function changeTime(event: { detail: { value: number[] } }) {
 
     <view v-if="selectedTime !== undefined" class="cal__time">
       <text class="cal__time-label">时间 · {{ selectedTime }}</text>
-      <picker-view class="cal__time-picker" :value="timeIndices" indicator-style="height: 44px" aria-label="选择小时和分钟" @change="changeTime">
+      <picker-view
+        class="cal__time-picker" :value="timeIndices" indicator-style="height: 44px"
+        mask-style="background-image: linear-gradient(180deg, var(--note-surface), transparent), linear-gradient(0deg, var(--note-surface), transparent); background-size: 100% 44px; background-position: top, bottom; background-repeat: no-repeat"
+        aria-label="选择小时和分钟" @change="changeTime"
+      >
         <picker-view-column><view v-for="hour in hours" :key="hour" class="cal__time-option">{{ hour }} 时</view></picker-view-column>
         <picker-view-column><view v-for="minute in minutes" :key="minute" class="cal__time-option">{{ minute }} 分</view></picker-view-column>
       </picker-view>
@@ -193,6 +197,12 @@ function changeTime(event: { detail: { value: number[] } }) {
   height: 132px;
   width: 100%;
 }
+/* #ifdef H5 */
+.cal__time-picker :deep(.uni-picker-view-indicator)::before,
+.cal__time-picker :deep(.uni-picker-view-indicator)::after {
+  border-color: var(--note-separator);
+}
+/* #endif */
 .cal__time-option {
   display: flex;
   align-items: center;
@@ -245,7 +255,7 @@ function changeTime(event: { detail: { value: number[] } }) {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   background: transparent;
   transition: background-color var(--note-duration-fast) var(--note-ease);
 }
@@ -308,7 +318,7 @@ function changeTime(event: { detail: { value: number[] } }) {
   transition: background-color var(--note-duration-fast) var(--note-ease);
 }
 
-.cal__cell:active .cal__bubble {
+.cal__cell:active:not([disabled]) .cal__bubble {
   background: var(--note-fill);
 }
 
@@ -320,11 +330,8 @@ function changeTime(event: { detail: { value: number[] } }) {
   line-height: 1.2;
 }
 
-.cal__cell:disabled .cal__num {
-  opacity: 0.3;
-}
-
-.cal__cell--out .cal__num {
+.cal__cell--out .cal__num,
+.cal__cell[disabled] .cal__num {
   color: var(--note-text-3);
 }
 
@@ -333,7 +340,7 @@ function changeTime(event: { detail: { value: number[] } }) {
 }
 
 .cal__cell--today .cal__num {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-weight: 700;
 }
 

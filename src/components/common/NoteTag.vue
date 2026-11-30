@@ -28,7 +28,7 @@ const emit = defineEmits<{ remove: [] }>()
   padding: 4px 10px;
   border: 1rpx solid rgba(var(--note-accent-rgb), 0.12);
   border-radius: 12px;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   background: var(--note-accent-soft);
   font-size: var(--note-font-footnote);
   line-height: 1.3;
@@ -58,7 +58,7 @@ const emit = defineEmits<{ remove: [] }>()
   border: 0;
   border-radius: 0 12px 12px 0;
   background: transparent;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   transition: background-color var(--note-duration-fast) var(--note-ease);
 }
 .note-tag__remove::after { border: 0; }

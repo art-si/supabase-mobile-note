@@ -2,6 +2,7 @@
 @use './presets.scss';
 @use './font.scss';
 @use './tokens.scss' as tokens;
+@use './weixin';
 
 @font-face {
   font-family: 'Note Icons';
@@ -135,12 +136,20 @@ textarea:focus-visible {
   display: flex; align-items: center; justify-content: center;
   flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px;
   margin: 0; padding: 0; border: 0; border-radius: 50%; line-height: 1;
-  color: var(--note-accent); background: transparent;
+  color: var(--note-accent-text); background: transparent;
   transition: background-color var(--note-duration-fast) var(--note-ease), transform var(--note-duration-fast) var(--note-ease);
 }
 .note-toolbar-action::after { border: 0; }
-.note-toolbar-action:active { background: var(--note-fill-2); transform: scale(.94); }
-.note-toolbar-action[disabled] { opacity: .4; }
+.note-toolbar-action:active:not([disabled]) { background: var(--note-fill-2); transform: scale(.94); }
+.note-toolbar-action.button-hover:not([disabled]) { color: var(--note-accent-text); background: var(--note-fill-2); }
+
+/* Uni-app paints disabled native buttons with a platform fill, including icon and text buttons. */
+button[disabled]:not([type]):not(.wd-button) {
+  color: var(--note-text-3);
+  background: var(--note-disabled-fill, transparent);
+  box-shadow: none;
+  opacity: 1;
+}
 
 .note-btn {
   display: flex;
@@ -171,29 +180,31 @@ textarea:focus-visible {
   transform: scale(0.98);
 }
 
-.note-btn.is-disabled,
-.note-btn[disabled] {
-  opacity: 0.4;
-}
-
-.note-btn--primary {
+.note-btn--primary,
+.note-btn--primary.button-hover:not([disabled]) {
+  --note-disabled-fill: var(--note-fill);
   color: var(--note-accent-contrast);
   background: var(--note-accent);
   box-shadow: var(--note-shadow-accent);
 }
 
-.note-btn--secondary {
-  color: var(--note-accent);
+.note-btn--secondary,
+.note-btn--secondary.button-hover:not([disabled]) {
+  --note-disabled-fill: var(--note-fill-2);
+  color: var(--note-accent-text);
   background: var(--note-accent-soft);
 }
 
-.note-btn--danger {
+.note-btn--danger,
+.note-btn--danger.button-hover:not([disabled]) {
+  --note-disabled-fill: var(--note-fill-2);
   color: var(--note-danger);
   background: var(--note-danger-soft);
 }
 
-.note-btn--plain {
-  color: var(--note-accent);
+.note-btn--plain,
+.note-btn--plain.button-hover:not([disabled]) {
+  color: var(--note-accent-text);
   background: transparent;
   box-shadow: none;
 }
@@ -239,9 +250,7 @@ textarea:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  @include weixin.selector('*, *::before, *::after', '[class], [class]::before, [class]::after') {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

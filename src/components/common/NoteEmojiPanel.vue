@@ -123,7 +123,7 @@ function onPick(emoji: string) {
 }
 
 .emoji-tab--active {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 
 .emoji-tab--active::before {

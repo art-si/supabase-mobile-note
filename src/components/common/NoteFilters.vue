@@ -61,7 +61,7 @@ async function apply(reset = false) {
 .filters__dates button::after { border: 0; }
 .filters__input { min-height: 48px; background: var(--note-fill-2); border-radius: 12px; padding: 0 12px; font-size: var(--note-font-body); }
 .filters__tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.filters__tags button { margin: 0; padding: 0 12px; min-height: 44px; display: flex; align-items: center; border: 0; border-radius: 12px; color: var(--note-accent); background: var(--note-accent-soft); font-size: var(--note-font-footnote); line-height: 1.4; }
+.filters__tags button { margin: 0; padding: 0 12px; min-height: 44px; display: flex; align-items: center; border: 0; border-radius: 12px; color: var(--note-accent-text); background: var(--note-accent-soft); font-size: var(--note-font-footnote); line-height: 1.4; }
 .filters__tags button::after { border: 0; }
 .filters__tags button[aria-pressed="true"] { background: var(--note-accent); color: var(--note-accent-contrast); }
 .filters__actions { display: flex; gap: 12px; }

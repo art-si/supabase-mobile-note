@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
 import { onBackPress, onLoad, onUnload } from '@dcloudio/uni-app'
-import { saveLocalNoteImage } from '@/api/localNoteImages'
+import { removeLocalNoteImages, saveLocalNoteImage } from '@/api/localNoteImages'
 import NoteRecordTemplate from '@/components/common/NoteRecordTemplate.vue'
 import NoteIcon from '@/components/common/NoteIcon.vue'
 import NoteTag from '@/components/common/NoteTag.vue'
@@ -10,6 +10,9 @@ import NoteEmojiPanel from '@/components/common/NoteEmojiPanel.vue'
 import NoteSheet from '@/components/common/NoteSheet.vue'
 import NoteCalendar from '@/components/common/NoteCalendar.vue'
 import NoteActionSheet from '@/components/common/NoteActionSheet.vue'
+// #ifdef H5
+import NoteCamera from '@/components/common/NoteCamera.vue'
+// #endif
 import NoteAssistant from '@/components/common/NoteAssistant.vue'
 import { createNoteBatch, getCloudNote } from '@/api/notes'
 import type { AssistantEntry } from '@/api/noteAssistant'
@@ -19,8 +22,7 @@ import {
   MAX_NOTE_IMAGES,
   MAX_NOTE_IMAGE_BYTES,
   chooseNoteImages,
-  removeNoteImages,
-  uploadNoteImage,
+  type ChosenImage,
   type ImageSource
 } from '@/api/noteImages'
 import type { Note, NoteMood } from '@/api/types'
@@ -28,10 +30,9 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useNotesStore } from '@/stores/notes'
 import { useStorageModeStore } from '@/stores/storageMode'
-import { isLocalStorageMode } from '@/utils/storageMode'
 import { formatDateTime, formatTime, dayKey, parseDayKey } from '@/utils/format'
 import { haptic } from '@/utils/haptic'
-import { editorInitialHtml, htmlToPlainText, legacyToHtml } from '@/utils/richText'
+import { AI_NOTE_LABEL, editorInitialHtml, htmlToPlainText, legacyToHtml } from '@/utils/richText'
 import { getSystemInsets } from '@/utils/systemInsets'
 import { readEditorDraft, saveEditorDraft, clearEditorDraft } from '@/api/editorDrafts'
 
@@ -67,17 +68,20 @@ const { top: statusInset, bottom: safeBottom } = getSystemInsets()
 
 const noteId = ref('')
 const original = ref<Note | null>(null)
+const isAiNote = computed(() => Boolean(original.value?.content.startsWith(AI_NOTE_LABEL)))
 const mood = ref<NoteMood>('calm')
 const tags = ref<string[]>([])
 const tagInput = ref('')
 const tagOpen = ref(false)
 const imageSourceOpen = ref(false)
+const cameraOpen = ref(false)
 const dateTimeOpen = ref(false)
 const quickOpen = ref(false)
 const templateOpen = ref(false)
 const templateKind = ref('喂奶')
-function openTemplate(kind: string) {
-  if (!['喂奶', '睡眠', '排便', '辅食', '用药'].includes(kind)) { insertPhrase(kind); return }
+function openTemplate(phrase: string) {
+  const kind = phrase.replace(/[:：]$/, '')
+  if (!['喂奶', '睡眠', '排便', '辅食', '用药'].includes(kind)) { insertPhrase(phrase); return }
   templateKind.value = kind; templateOpen.value = true; hideKeyboard()
 }
 function insertTemplate(text: string, tag: string) {
@@ -170,6 +174,7 @@ const toolbarBottom = computed(() =>
 )
 const keyboardOffset = ref(0)
 let viewportBaseHeight = 0
+let viewportBaseWidth = 0
 const toolbarInset = computed(() => keyboardHeight.value > 0 ? '0px' : 'var(--note-inset-bottom)')
 const emojiBottom = computed(() => `calc(${toolbarBottom.value} + 50px + ${toolbarInset.value})`)
 
@@ -197,9 +202,15 @@ function updateCreatedTime(value: string) {
 function syncKeyboardHeight() {
   const viewport = window.visualViewport
   if (!viewport) return
-  viewportBaseHeight = Math.max(viewportBaseHeight, window.innerHeight)
-  keyboardOffset.value = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop))
-  const resizedHeight = viewportBaseHeight - window.innerHeight
+  const { innerWidth, innerHeight } = window
+  // A rotation or split-screen resize changes the viewport even with the keyboard closed.
+  const editing = document.activeElement?.matches('input, textarea, [contenteditable="true"]')
+  viewportBaseHeight = !editing || innerWidth !== viewportBaseWidth
+    ? innerHeight
+    : Math.max(viewportBaseHeight, innerHeight)
+  viewportBaseWidth = innerWidth
+  keyboardOffset.value = Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop))
+  const resizedHeight = viewportBaseHeight - innerHeight
   keyboardHeight.value = Math.max(keyboardOffset.value, resizedHeight > 120 ? resizedHeight : 0)
 }
 
@@ -211,6 +222,9 @@ function beforeUnload(event: BeforeUnloadEvent) {
 // #endif
 
 onLoad(async (query) => {
+  // #ifdef H5
+  if (window.NoteHarmony) window.addEventListener('note-camera-unavailable', openCamera)
+  // #endif
   const initialization = storage.initialize()
   if (storage.mode === 'cloud') await initialization
   // #ifndef H5
@@ -273,6 +287,7 @@ onUnload(() => {
   uni.offKeyboardHeightChange(onKeyboardHeightChange)
   // #endif
   // #ifdef H5
+  window.removeEventListener('note-camera-unavailable', openCamera)
   window.visualViewport?.removeEventListener('resize', syncKeyboardHeight)
   window.removeEventListener('beforeunload', beforeUnload)
   window.removeEventListener('resize', syncKeyboardHeight)
@@ -287,7 +302,7 @@ onBackPress(() => {
   if (persisted || allowExit) return false
   if (saving.value || deleting.value) return true
   if (aiOpen.value) { aiOpen.value = false; return true }
-  const panel = [confirmOpen, imageSourceOpen, dateTimeOpen, quickOpen, tagOpen, emojiOpen].find(item => item.value)
+  const panel = [confirmOpen, cameraOpen, imageSourceOpen, dateTimeOpen, quickOpen, tagOpen, emojiOpen].find(item => item.value)
   if (panel) {
     panel.value = false
     return true
@@ -408,7 +423,7 @@ function syncEditorFromDom() {
 function setEditorContent(content: string) {
   const initialHtml = editorInitialHtml(content)
   html.value = initialHtml
-  plainText.value = htmlToPlainText(content)
+  plainText.value = htmlToPlainText(initialHtml)
 
   // The route data and native editor can become ready in either order.
   // Keep the model as the source of truth and hydrate immediately when possible.
@@ -474,18 +489,6 @@ function addSuggestedTag(tag: string) {
   addTag()
 }
 
-async function requireToken() {
-  if (isLocalStorageMode()) return {
-  token: '', userId: 'local-device'
-}
-  const valid = await auth.ensureValidSession()
-  if (!valid || !auth.token || !auth.user?.id) throw new Error('登录已过期，请重新登录')
-  await auth.requireCloudAccess()
-  return {
-  token: auth.token, userId: auth.user.id
-}
-}
-
 function addImages() {
   const remaining = MAX_NOTE_IMAGES - attachments.value.length
   if (remaining <= 0) {
@@ -502,14 +505,27 @@ async function selectImageSource(value: string) {
   const source: ImageSource = value
   const remaining = MAX_NOTE_IMAGES - attachments.value.length
   if (remaining <= 0) return
-  let chosen: Awaited<ReturnType<typeof chooseNoteImages>>
   try {
-    chosen = await chooseNoteImages(remaining, source)
+    addSelectedImages(await chooseNoteImages(remaining, source))
   } catch (error) {
     uni.showToast({ title: getUserFacingErrorMessage(error, '选择图片失败'), icon: 'none' })
-    return
   }
-  for (const file of chosen) {
+}
+
+// #ifdef H5
+function openCamera() {
+  if (!disposed && attachments.value.length < MAX_NOTE_IMAGES) cameraOpen.value = true
+}
+
+function useCameraPhoto(file: ChosenImage) {
+  cameraOpen.value = false
+  addSelectedImages([file])
+}
+// #endif
+
+function addSelectedImages(chosen: ChosenImage[]) {
+  if (disposed) return
+  for (const file of chosen.slice(0, MAX_NOTE_IMAGES - attachments.value.length)) {
     if (file.size > MAX_NOTE_IMAGE_BYTES) {
       uni.showToast({ title: '单张图片不能超过 10MB，已跳过', icon: 'none' })
       continue
@@ -528,18 +544,9 @@ async function selectImageSource(value: string) {
 
 async function startUpload(attachment: Attachment) {
   try {
-    if (storage.mode === 'cloud') {
-      attachment.objectPath = await saveLocalNoteImage(attachment.localPath)
-      attachment.status = 'done'
-      attachment.progress = 100
-      return
-    }
-    const { token, userId } = await requireToken()
-    const objectPath = await uploadNoteImage(token, userId, attachment.localPath, (percent) => {
-      attachment.progress = percent
-    })
+    const objectPath = await saveLocalNoteImage(attachment.localPath)
     if (disposed || !attachments.value.includes(attachment)) {
-      removeNoteImages(token, [objectPath]).catch(() => {})
+      await removeLocalNoteImages([objectPath])
       return
     }
     attachment.objectPath = objectPath
@@ -560,18 +567,13 @@ function cleanupUnsavedImages() {
   const paths = attachments.value
     .filter((item) => item.objectPath && !original.value?.images.includes(item.objectPath))
     .map((item) => item.objectPath)
-  if (!paths.length || storage.mode === 'cloud') return
-  void requireToken()
-    .then(({ token }) => removeNoteImages(token, paths))
-    .catch(() => {})
+  if (paths.length) void removeLocalNoteImages(paths).catch(() => {})
 }
 
 function removeAttachment(attachment: Attachment) {
   attachments.value = attachments.value.filter((item) => item.key !== attachment.key)
-  if (storage.mode === 'local' && attachment.objectPath && !original.value?.images.includes(attachment.objectPath)) {
-    void requireToken()
-      .then(({ token }) => removeNoteImages(token, [attachment.objectPath]))
-      .catch(() => {})
+  if (attachment.objectPath && !original.value?.images.includes(attachment.objectPath)) {
+    void removeLocalNoteImages([attachment.objectPath]).catch(() => {})
   }
 }
 
@@ -622,8 +624,9 @@ async function save() {
   }
   if (!canSave.value) return
   saving.value = true
+  const content = html.value.trim() ? html.value : '<p><br></p>'
   const draft = {
-    content: html.value.trim() ? html.value : '<p><br></p>',
+    content: isAiNote.value && plainText.value.trim() ? AI_NOTE_LABEL + content : content,
     mood: mood.value,
     images: doneImages.value.map((item) => item.objectPath),
     tags: tags.value,
@@ -664,7 +667,8 @@ async function saveAi(entries: AssistantEntry[]) {
       const date = parseDayKey(entry.day)
       const [hour, minute] = (entry.time || formatTime(createdAt.value)).split(':').map(Number)
       date.setHours(hour ?? 0, minute ?? 0, 0, 0)
-      return { id: entry.id, content: legacyToHtml(entry.text.trim()), mood: mood.value, images: [], tags: [...tags.value], createdAt: date.toISOString() }
+      const content = AI_NOTE_LABEL + '<p>' + legacyToHtml(entry.text.trim()) + '</p>'
+      return { id: entry.id, content, mood: mood.value, images: [], tags: [...tags.value], createdAt: date.toISOString() }
     })
     await createNoteBatch(await cloudToken(), drafts)
     store.invalidateMonths()
@@ -752,6 +756,7 @@ function keepDraftAndExit() {
           <text>已恢复上次未完成的文字</text><button aria-label="关闭草稿提示" @tap="draftRestored = false"><NoteIcon name="close" size="24rpx" /></button>
         </view>
         <view class="editor-paper">
+          <text v-if="isAiNote" class="editor-ai-label">AI 生成</text>
           <editor
             id="note-editor"
             class="editor-richtext"
@@ -762,7 +767,7 @@ function keepDraftAndExit() {
             @statuschange="onStatusChange"
           />
           <view v-if="!plainText.trim() && !isEdit" class="editor-quick-start" aria-label="快速开始记录">
-            <button v-for="phrase in quickPhrases" :key="phrase" :disabled="!editorCtx" @mousedown.prevent @tap="openTemplate(phrase.replace(/[:：]$/, ''))">{{ phrase }}</button>
+            <button v-for="phrase in quickPhrases" :key="phrase" :disabled="!editorCtx" @mousedown.prevent @tap="openTemplate(phrase)">{{ phrase }}</button>
             <button :disabled="!editorCtx" @mousedown.prevent @tap="openTemplate('用药')">用药</button>
           </view>
           <view class="editor-input-actions">
@@ -889,6 +894,9 @@ function keepDraftAndExit() {
         :day="dayKey(createdAt)" :default-time="formatTime(createdAt)" :seed="plainText"
         :saving="saving" :save-error="aiError" @save="saveAi" />
 
+      <!-- #ifdef H5 -->
+      <NoteCamera v-if="cameraOpen" @close="cameraOpen = false" @select="useCameraPhoto" />
+      <!-- #endif -->
       <NoteActionSheet
         v-model:show="imageSourceOpen"
         title="选择图片来源"
@@ -1038,7 +1046,7 @@ function keepDraftAndExit() {
 }
 .editor-quick-start button:active {
   background: var(--note-accent-soft);
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 .editor-phrase-list {
   margin: 20rpx 0;
@@ -1061,7 +1069,7 @@ function keepDraftAndExit() {
   font-size: var(--note-font-body);
 }
 .editor-phrase-insert:active {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 
 .editor-page {
@@ -1080,7 +1088,7 @@ function keepDraftAndExit() {
   margin: 0;
   padding: 0 6rpx;
   border: 0;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   background: transparent;
   font-size: clamp(14px, 3.9vw, 17px);
   font-weight: 600;
@@ -1095,7 +1103,7 @@ function keepDraftAndExit() {
   border: 0;
 }
 :deep(.editor-page .note-navbar__title) {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-size: var(--note-font-title3);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1106,7 +1114,7 @@ function keepDraftAndExit() {
   min-height: 44px;
   margin: 0;
   padding: 0 20rpx;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-size: var(--note-font-body);
   font-weight: 500;
 }
@@ -1139,6 +1147,14 @@ function keepDraftAndExit() {
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.editor-ai-label {
+  display: block;
+  margin: 0 8px 8px;
+  color: var(--note-text-2);
+  font-size: var(--note-font-footnote);
+  font-weight: 600;
 }
 
 .editor-richtext,
@@ -1181,7 +1197,7 @@ function keepDraftAndExit() {
 }
 
 .editor-input-actions .editor-tool {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 
 .editor-count {
@@ -1421,7 +1437,7 @@ function keepDraftAndExit() {
 }
 
 .editor-tool--active {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   background: var(--note-accent-soft);
 }
 
@@ -1482,7 +1498,7 @@ function keepDraftAndExit() {
   transition: color var(--note-duration-fast) var(--note-ease), background-color var(--note-duration-fast) var(--note-ease);
 }
 .editor-suggestion::after { border: 0; }
-.editor-suggestion:active { color: var(--note-accent); background: var(--note-accent-soft); }
+.editor-suggestion:active { color: var(--note-accent-text); background: var(--note-accent-soft); }
 
 .editor-emoji {
   position: fixed;

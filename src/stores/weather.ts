@@ -7,7 +7,7 @@ const KEY = 'note-weather'
 function restore(): { city: WeatherCity | null; report: WeatherReport | null; source: 'location' | 'city' } {
   try {
     const saved: unknown = uni.getStorageSync(KEY)
-    const value: unknown = typeof saved === 'string' ? JSON.parse(saved) : saved
+    const value: unknown = typeof saved === 'string' && saved ? JSON.parse(saved) : saved
     if (value && typeof value === 'object' && 'city' in value && isWeatherCity(value.city)) {
       return { city: value.city, report: 'report' in value && isWeatherReport(value.report) ? value.report : null,
         source: 'source' in value && value.source === 'city' ? 'city' : 'location' }
@@ -41,6 +41,10 @@ export const useWeatherStore = defineStore('weather', {
   actions: {
     async refresh(force = false) {
       if (this.loading) return
+      // #ifdef HARMONY_SHELL
+      // The timeline can refresh already-authorized weather. A first permission prompt belongs to the weather button.
+      if (!force && this.source === 'location' && !window.NoteHarmony?.hasLocationPermission?.()) return
+      // #endif
       if (!force && this.report && Date.now() - this.report.updatedAt < 30 * 60_000) return
       if (!force && this.source === 'location' && this.locationAttempted && !this.city) return
       this.loading = true

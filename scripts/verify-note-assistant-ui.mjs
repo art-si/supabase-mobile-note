@@ -37,8 +37,9 @@ try {
         assert.equal(request.headers().authorization, 'Bearer assistant-token')
         const batch = request.postDataJSON()
         assert.equal(batch.length, 2)
-        assert.equal(batch[0].content, '喝奶180毫升')
-        assert.equal(batch[1].content, '排便一次')
+        assert.deepEqual(batch.map(row => row.content), ['喝奶180毫升', '排便一次'].map(
+          text => `<p data-note-origin="ai">AI 生成</p><p>${text}</p>`
+        ))
         assert(batch.every(row => row.id && row.created_at && !('user_id' in row)))
         if (!originalBatch) {
           originalBatch = batch
@@ -79,8 +80,10 @@ try {
 
     mode = 'cloud'
     await page.evaluate(() => {
-      uni.setStorageSync('note-storage-mode', 'cloud')
-      uni.setStorageSync('note-session', JSON.stringify({
+      // Uni H5 stores strings in this envelope in both development and release builds.
+      const storeString = (key, data) => localStorage.setItem(key, JSON.stringify({ type: 'string', data }))
+      storeString('note-storage-mode', 'cloud')
+      storeString('note-session', JSON.stringify({
         access_token: 'assistant-token', refresh_token: 'refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'test-owner' }
       }))
     })
@@ -89,6 +92,7 @@ try {
     await page.getByLabel('查看当天小结').click()
     await page.getByText('生成小结', { exact: true }).click()
     await page.getByText('当天有一条记录', { exact: true }).waitFor()
+    await page.getByText('AI 生成', { exact: true }).waitFor()
     assert.equal(await page.locator('.note-ai__source').count(), 1)
     await page.screenshot({ path: `${output}/summary-${width}.png` })
     await page.getByText('完成', { exact: true }).click()
@@ -100,9 +104,30 @@ try {
     assert(searchActionBounds && searchActionBounds.y >= 0 && searchActionBounds.y + searchActionBounds.height < 852,
       'AI search must remain reachable after scrolling while search is open')
     await page.locator('.tl-ai-link--search').click()
+    const submit = page.locator('.note-ai__submit')
+    await page.waitForFunction(() => document.querySelector('.note-ai__submit')?.hasAttribute('disabled'))
+    const disabledFill = await submit.evaluate(el => getComputedStyle(el).backgroundColor)
+    assert.notEqual(disabledFill, 'rgb(222, 222, 222)', 'disabled action must use the current theme')
     await page.locator('.note-ai textarea').fill('山药粥')
-    await page.locator('.note-ai__submit').click()
+    await page.waitForFunction(() => {
+      const button = document.querySelector('.note-ai__submit')
+      return button && !button.hasAttribute('disabled')
+    })
+    await submit.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => {}))) })
+    const colors = await submit.evaluate(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }))
+    const box = await submit.boundingBox()
+    assert(box)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    try {
+      await page.waitForFunction(() => document.querySelector('.note-ai__submit')?.classList.contains('button-hover'))
+      assert.deepEqual(await submit.evaluate(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })), colors,
+        'pressed primary button must retain its theme colors')
+    } finally {
+      await page.mouse.up()
+    }
     await page.locator('.note-ai__source').filter({ hasText: '旧笔记：山药粥' }).waitFor()
+    assert.equal(await page.getByText('AI 生成', { exact: true }).count(), 0)
     const labelFits = await page.locator('.note-ai__source').first().evaluate(button => {
       const label = button.querySelector('.note-ai__source-label')
       const outer = button.getBoundingClientRect()
@@ -122,6 +147,7 @@ try {
     await page.locator('.note-ai textarea').fill('7点喝奶180毫升，排便一次')
     await page.getByText('整理文字', { exact: true }).click()
     await page.getByText('保存 2 条', { exact: true }).waitFor()
+    await page.getByText('AI 生成', { exact: true }).waitFor()
     assert.equal(writes, 0)
     assert.equal(originalBatch, undefined, 'no write before explicit confirmation')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)

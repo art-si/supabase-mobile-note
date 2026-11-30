@@ -41,34 +41,10 @@
         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       }
       .app-boot__mark {
-        position: relative;
         width: 60px;
         height: 60px;
         border-radius: 14px;
-        background: #007aff;
         box-shadow: 0 12px 28px rgba(0, 122, 255, 0.28);
-      }
-      .app-boot__mark::before {
-        position: absolute;
-        left: 18px;
-        top: 12px;
-        bottom: 12px;
-        width: 2px;
-        border-radius: 1px;
-        background: rgba(255, 255, 255, 0.55);
-        content: "";
-      }
-      .app-boot__mark::after {
-        position: absolute;
-        left: 14px;
-        top: 16px;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 16px 0 rgba(255, 255, 255, 0.85), 14px 8px 0 -2px rgba(255, 255, 255, 0.6);
-        content: "";
-        animation: app-boot-pulse 1.4s ease-in-out infinite;
       }
       .app-boot strong {
         color: #1c1c1e;
@@ -88,32 +64,15 @@
         .app-boot strong {
           color: #f5f5f7;
         }
-        .app-boot__mark {
-          background: #0a84ff;
-        }
-      }
-      @keyframes app-boot-pulse {
-        0%,
-        100% {
-          opacity: 0.55;
-        }
-        50% {
-          opacity: 1;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .app-boot__mark::after {
-          animation: none;
-        }
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-BsdXOuww.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-ClEOXf4r.css">
+    <script type="module" crossorigin src="./assets/index-DJRyN-J0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C8LpGkvR.css">
   </head>
   <body>
     <div id="app">
       <div class="app-boot" aria-live="polite">
-        <div class="app-boot__mark"></div>
+        <img class="app-boot__mark" src="data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%20role='img'%20aria-label='时光记事'%3e%3crect%20width='64'%20height='64'%20rx='14'%20fill='%23007aff'%20/%3e%3crect%20x='20'%20y='13'%20width='2.5'%20height='38'%20rx='1.25'%20fill='%23ffffff'%20opacity='0.55'%20/%3e%3ccircle%20cx='21.25'%20cy='20'%20r='5'%20fill='%23ffffff'%20/%3e%3ccircle%20cx='21.25'%20cy='36'%20r='4'%20fill='%23ffffff'%20opacity='0.85'%20/%3e%3crect%20x='30'%20y='17.5'%20width='16'%20height='3'%20rx='1.5'%20fill='%23ffffff'%20opacity='0.9'%20/%3e%3crect%20x='30'%20y='23.5'%20width='10'%20height='3'%20rx='1.5'%20fill='%23ffffff'%20opacity='0.55'%20/%3e%3crect%20x='29'%20y='33.5'%20width='16'%20height='3'%20rx='1.5'%20fill='%23ffffff'%20opacity='0.9'%20/%3e%3crect%20x='29'%20y='39.5'%20width='12'%20height='3'%20rx='1.5'%20fill='%23ffffff'%20opacity='0.55'%20/%3e%3c/svg%3e" alt="" width="60" height="60" />
         <strong>时光记事</strong>
         <span>正在打开时间轴…</span>
       </div>

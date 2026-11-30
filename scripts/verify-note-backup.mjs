@@ -48,7 +48,7 @@ try {
     set('note-local-entries', [{ id: 'local-original', userId: 'local-device', content: '保留本机笔记', createdAt: now, updatedAt: now, images: [], tags: [] }])
   }, { now })
   await page.goto(base + '/#/pages/mine/index')
-  const open = () => page.locator('.mine-import').filter({ hasText: '备份到本机' }).click()
+  const open = () => page.locator('.mine-data-row').filter({ hasText: '备份到本机' }).click()
   const click = label => page.locator('.mine-backup__submit').getByText(label, { exact: true }).click()
   await open()
   await click('开始备份')

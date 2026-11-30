@@ -100,7 +100,7 @@ function compose() {
 }
 
 .note-tabbar__item--active {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 
 .note-tabbar__item::after,

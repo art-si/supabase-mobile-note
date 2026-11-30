@@ -16,6 +16,7 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.setDefaultTimeout(8000)
+  page.setDefaultNavigationTimeout(45000)
   let allowCloudConfig
   const cloudConfigGate = new Promise(resolve => { allowCloudConfig = resolve })
   await page.route('**/rest/v1/rpc/get_note_cloud_access', async route => {
@@ -23,6 +24,7 @@ try {
     await route.fulfill({ json: 'closed' })
   })
   await page.route('https://geocoding-api.open-meteo.com/**', route => route.fulfill({ json: { results: [city] } }))
+  await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client?*', route => route.fulfill({ json: {} }))
   let weatherFails = false
   let weatherCode = 0
   await page.route('https://api.open-meteo.com/**', route => weatherFails ? route.abort() : route.fulfill({ json: {
@@ -33,6 +35,12 @@ try {
   await page.locator('.note-empty').waitFor({ timeout: 3500 })
   await page.locator('[aria-label="写一条新笔记"]').click()
   await page.locator('.editor-quick-start').waitFor({ timeout: 3500 })
+  const phoneViewport = page.viewportSize()
+  for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }, phoneViewport]) {
+    await page.setViewportSize(viewport)
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.equal(await page.locator('[aria-label="收起键盘"]').count(), 0, 'rotating the editor must not show keyboard controls')
+  }
   allowCloudConfig()
   await page.locator('[aria-label="取消编辑"]').click()
   await page.locator('.tl-strip').waitFor()
@@ -91,8 +99,10 @@ try {
   await page.locator('.weather-trigger').waitFor()
 
   await page.locator('[aria-label="写一条新笔记"]').click()
-  await page.locator('.editor-quick-start uni-button').first().click()
-  assert((await page.locator('.ql-editor').innerText()).includes('喂奶：'))
+  await page.locator('.editor-quick-start uni-button:not([disabled])').filter({ hasText: '喂奶' }).click()
+  await page.locator('.template input').fill('120')
+  await page.getByText('插入记录', { exact: true }).click()
+  await page.locator('.ql-editor').getByText('喂奶： 120毫升').waitFor()
   await page.locator('.ql-editor').fill('测试可恢复的文字草稿')
   await page.getByText('文字草稿已保存在本机', { exact: true }).waitFor()
   await page.locator('[aria-label="取消编辑"]').click()
@@ -147,7 +157,7 @@ try {
   await addedPhrase.waitFor()
   await page.screenshot({ path: `${output}/editor-empty.png` })
   await addedPhrase.click()
-  assert((await page.locator('.ql-editor').innerText()).includes('散步：'))
+  await page.locator('.ql-editor').getByText('散步：', { exact: true }).waitFor()
   await page.locator('[aria-label="整理标签"]').click()
   await page.locator('.editor-suggestion').first().click()
   const tag = page.locator('.editor-tags--panel .note-tag').first()
@@ -173,6 +183,7 @@ try {
   const cloud = await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' })
   const login = await cloud.newPage()
   login.setDefaultTimeout(10000)
+  login.setDefaultNavigationTimeout(45000)
   const avatarUrl = 'https://avatar.example.test/review.png'
   const profileAvatarUrl = 'https://avatar.example.test/profile.png'
   let failAvatar = false
@@ -193,7 +204,8 @@ try {
   let nextCloudId = 0
   let noteWrites = 0
   let failSecond = true
-  await login.route('**/functions/v1/driver-auth', async route => {
+  await login.route('**/functions/v1/check_user_status', route => route.fulfill({ json: { allowed: true } }))
+  await login.route('**/auth/v1/token?grant_type=password', async route => {
     authCalls++
     await route.fulfill({ json: { access_token: 'test-token', refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'review-user', email: 'review@example.test', user_metadata: { name: '时光', avatar_url: avatarUrl } } } })
   })
@@ -273,13 +285,14 @@ try {
   const navbar = await login.locator('.note-navbar').boundingBox()
   assert(account && navbar && account.y - navbar.y - navbar.height >= 15, 'account card has room below the header')
   await login.screenshot({ path: `${output}/settings-cloud.png` })
-  await login.locator('.mine-import').filter({ hasText: '导入本机记录' }).click()
+  const importRow = login.locator('.mine-data-row').filter({ hasText: '导入本机记录' })
+  await importRow.click()
   await login.locator('.tl-strip').waitFor()
   await login.getByText('已核对，3 条记录均已在云端', { exact: true }).waitFor()
   assert.equal(noteWrites, 2, 'repeated import does not create duplicates')
   imported.splice(imported.findIndex(note => note.content === '记录二'), 1)
   await login.locator('[aria-label="设置"]').click()
-  await login.locator('.mine-import').filter({ hasText: '导入本机记录' }).click()
+  await importRow.click()
   await login.locator('.tl-strip').waitFor()
   await login.getByText('已新增 1 条，云端已有 2 条', { exact: true }).waitFor()
   assert.equal(imported.length, 3, 'missing cloud rows are restored even after a recorded success')

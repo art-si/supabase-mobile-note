@@ -22,3 +22,12 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+interface Window {
+  NoteHarmony?: {
+    hasLocationPermission(): boolean
+    setDark(dark: boolean): void
+    exitApp(): void
+    savePng(dataUrl: string, filename: string): Promise<'file' | 'cancel' | 'failed'>
+  }
+}

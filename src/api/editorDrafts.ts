@@ -8,6 +8,7 @@ export interface EditorTextDraft {
 export function readEditorDraft(key: string): EditorTextDraft | null {
   try {
     const saved: unknown = uni.getStorageSync(key)
+    if (saved === '') return null
     const value: unknown = typeof saved === 'string' ? JSON.parse(saved) : saved
     if (!value || typeof value !== 'object') return null
     const draft = value as Partial<EditorTextDraft>

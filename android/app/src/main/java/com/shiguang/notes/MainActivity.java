@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NoteImageExportPlugin.class);
+        registerPlugin(NoteSystemBars.class);
         super.onCreate(savedInstanceState);
     }
 }

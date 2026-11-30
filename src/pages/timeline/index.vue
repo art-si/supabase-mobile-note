@@ -436,7 +436,7 @@ function previewNoteImage(note: Note, index: number) {
             <NoteIcon id="toolbar-search" class="wxml2canvas-item" data-component="true" name="search" :size="20" />
           </button>
           <NoteTimelineExport id="timeline-export" class="wxml2canvas-item" data-component="true" :disabled="store.activeLoading || cloudDenied" @capture="capturing = $event" />
-          <button class="note-toolbar-action" aria-label="刷新记录" :disabled="store.activeLoading" @tap="refreshTimeline">
+            <button class="note-toolbar-action" aria-label="刷新记录" :aria-busy="store.activeLoading" :disabled="store.activeLoading" @tap="refreshTimeline">
             <NoteIcon id="toolbar-refresh" class="wxml2canvas-item" data-component="true" name="refresh" :size="20" />
           </button>
         </view>
@@ -666,7 +666,7 @@ function previewNoteImage(note: Note, index: number) {
 .tl-search-options .tl-ai-link--search { flex: initial; }
 
 .tl-hero__detail { display: flex; align-items: center; gap: 10px; min-height: 24px; }
-.tl-ai-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; margin: 0; border: 0; background: transparent; color: var(--note-accent); font-size: var(--note-font-footnote); }
+.tl-ai-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; margin: 0; border: 0; background: transparent; color: var(--note-accent-text); font-size: var(--note-font-footnote); }
 .tl-hero__detail .tl-ai-link { position: relative; min-height: 24px; line-height: 1.5; overflow: visible; }
 .tl-hero__detail .tl-ai-link::before { content: ''; position: absolute; height: 44px; inset: auto 0 -4px; }
 .tl-ai-link::after { border: 0; }
@@ -843,7 +843,7 @@ function previewNoteImage(note: Note, index: number) {
   margin: 0;
   padding: 0 8rpx;
   border: 0;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   background: transparent;
   font-size: var(--note-font-body);
   font-weight: 500;
@@ -871,7 +871,7 @@ function previewNoteImage(note: Note, index: number) {
 
 
 .tl-hero__eyebrow {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-size: var(--note-font-caption);
   font-weight: 700;
   letter-spacing: var(--note-track-caption);
@@ -974,7 +974,7 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-strip__day--today .tl-strip__num {
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-weight: 700;
 }
 
@@ -1007,7 +1007,7 @@ function previewNoteImage(note: Note, index: number) {
 
 .tl-filter__icon {
   flex: none;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 
 .tl-filter__text {
@@ -1016,7 +1016,7 @@ function previewNoteImage(note: Note, index: number) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   font-size: var(--note-font-footnote);
   font-weight: 600;
 }
@@ -1034,7 +1034,7 @@ function previewNoteImage(note: Note, index: number) {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   background: transparent;
 }
 

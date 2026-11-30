@@ -1,0 +1,9 @@
+// WXSS requires a named element or class after a child combinator.
+@mixin selector($default, $weixin) {
+  /* #ifndef MP-WEIXIN */
+  #{$default} { @content; }
+  /* #endif */
+  /* #ifdef MP-WEIXIN */
+  #{$weixin} { @content; }
+  /* #endif */
+}

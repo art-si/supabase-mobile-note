@@ -46,7 +46,13 @@ async function search() {
       <text class="weather-hint">按设备当前位置获取天气。定位仅在使用时读取，天气由 Open-Meteo 提供，位置名称由 BigDataCloud 提供。</text>
       <button class="note-btn note-btn--plain weather-manual-toggle" :aria-expanded="manualOpen" @tap="manualOpen = !manualOpen">{{ manualOpen ? '收起城市选择' : '手动选择城市' }}</button>
       <view v-if="manualOpen" class="weather-search">
-        <wd-input v-model="keyword" placeholder="输入城市名或拼音…" aria-label="天气城市" clearable confirm-type="search" @confirm="search" />
+        <!-- #ifdef MP-WEIXIN -->
+        <view class="weather-search__field">
+        <!-- #endif -->
+          <wd-input v-model="keyword" placeholder="输入城市名或拼音…" aria-label="天气城市" clearable confirm-type="search" @confirm="search" />
+        <!-- #ifdef MP-WEIXIN -->
+        </view>
+        <!-- #endif -->
         <button class="note-btn note-btn--secondary" :disabled="searching || keyword.trim().length < 2" @tap="search">{{ searching ? '查找中…' : '查找' }}</button>
       </view>
       <text v-if="manualOpen && error" class="weather-error" role="alert">{{ error }}</text>
@@ -61,6 +67,8 @@ async function search() {
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/weixin';
+
 .weather-result::after { border: 0; }
 .weather-panel {
   padding: 4rpx 32rpx 12rpx;
@@ -108,7 +116,7 @@ async function search() {
   gap: 16rpx;
   margin: 24rpx 0 12rpx;
 }
-.weather-search > :first-child {
+@include weixin.selector('.weather-search > :first-child', '.weather-search__field') {
   flex: 1;
   min-width: 0;
 }
@@ -121,7 +129,7 @@ async function search() {
   border-top: 1rpx solid var(--note-separator);
   background: transparent;
   text-align: left;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 .weather-result:active {
   background: var(--note-fill);

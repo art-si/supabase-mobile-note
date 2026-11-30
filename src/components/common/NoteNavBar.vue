@@ -92,7 +92,7 @@ function goBack() {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  color: var(--note-accent);
+  color: var(--note-accent-text);
   background: transparent;
   transition: background-color var(--note-duration-fast) var(--note-ease);
 }

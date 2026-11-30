@@ -35,7 +35,13 @@ function select(value: string) {
       >
         <view class="note-action-sheet__icon"><NoteIcon :name="item.icon" size="36rpx" /></view>
         <text class="note-action-sheet__label">{{ item.label }}</text>
-        <NoteIcon name="chevron-right" size="28rpx" />
+        <!-- #ifdef MP-WEIXIN -->
+        <view class="note-action-sheet__chevron">
+        <!-- #endif -->
+          <NoteIcon name="chevron-right" size="28rpx" />
+        <!-- #ifdef MP-WEIXIN -->
+        </view>
+        <!-- #endif -->
       </button>
     </view>
     <template #footer>
@@ -47,6 +53,8 @@ function select(value: string) {
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/weixin';
+
 .note-action-sheet {
   display: grid;
   gap: 10rpx;
@@ -85,7 +93,7 @@ function select(value: string) {
   background: var(--note-fill);
 }
 
-.note-action-sheet__row > :last-child {
+@include weixin.selector('.note-action-sheet__row > :last-child', '.note-action-sheet__chevron') {
   flex: none;
   color: var(--note-text-3);
 }
@@ -98,7 +106,7 @@ function select(value: string) {
   width: 36px;
   height: 36px;
   border-radius: var(--note-radius-sm);
-  color: var(--note-accent);
+  color: var(--note-accent-text);
 }
 
 .note-action-sheet__label {
@@ -115,8 +123,10 @@ function select(value: string) {
   border-color: var(--note-danger-soft);
 }
 
-.note-action-sheet__row--danger .note-action-sheet__icon,
-.note-action-sheet__row--danger > :last-child {
+@include weixin.selector(
+  '.note-action-sheet__row--danger .note-action-sheet__icon, .note-action-sheet__row--danger > :last-child',
+  '.note-action-sheet__row--danger .note-action-sheet__icon, .note-action-sheet__row--danger .note-action-sheet__chevron'
+) {
   color: var(--note-danger);
 }
 

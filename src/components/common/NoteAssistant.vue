@@ -96,6 +96,7 @@ function sourceLabel(row: AssistantSource) {
 <template>
   <NoteSheet :show="show" :title="title" @update:show="close">
     <view class="note-ai" :aria-busy="busy || saving">
+      <text v-if="entries?.length || summary?.highlights.length" class="note-ai__label" role="status">AI 生成</text>
       <template v-if="entries">
         <text class="note-ai__muted">请核对文字和时间，再保存为独立笔记。</text>
         <view v-for="(entry, index) in entries" :key="entry.id" class="note-ai__entry">
@@ -165,7 +166,7 @@ function sourceLabel(row: AssistantSource) {
 .note-ai__tools, .note-ai__footer { display: flex; gap: 8px; align-items: center; }
 .note-ai__footer .note-btn--primary { flex: 1; }
 .note-ai__submit { width: 100%; }
-.note-ai__link, .note-ai__source { display: flex; align-items: center; min-height: 44px; padding: 8px; margin: 0; border: 0; background: transparent; color: var(--note-accent); font-size: var(--note-font-footnote); line-height: 1.45; }
+.note-ai__link, .note-ai__source { display: flex; align-items: center; min-height: 44px; padding: 8px; margin: 0; border: 0; background: transparent; color: var(--note-accent-text); font-size: var(--note-font-footnote); line-height: 1.45; }
 .note-ai__link::after, .note-ai__source::after { border: 0; }
 .note-ai__link:active, .note-ai__source:active { background: var(--note-fill); }
 .note-ai__remove { margin-left: auto; min-width: 44px; }

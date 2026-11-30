@@ -46,11 +46,13 @@ try {
   // Configuration failures remain distinguishable and retryable, without touching the server.
   const offline = await browser.newContext({ viewport: { width: 393, height: 852 } })
   const settings = await offline.newPage()
-  let fail = true
+  let access = 'offline'
   let legacyReads = 0
-  await settings.route('**/rest/v1/rpc/get_note_cloud_access', route => fail ? route.abort('failed') : route.fulfill({
-    status: 404, json: { code: 'PGRST202', message: 'Could not find the function in the schema cache' }
-  }))
+  await settings.route('**/rest/v1/rpc/get_note_cloud_access', route => {
+    if (access === 'offline') return route.abort('failed')
+    if (access === 'missing') return route.fulfill({ status: 404, json: { code: 'PGRST202' } })
+    return route.fulfill({ json: 'login' })
+  })
   await settings.route('**/rest/v1/sys_param?*', route => {
     legacyReads++
     return route.fulfill({ json: [{ param_value: { noteStorageCloudEnabled: true } }] })
@@ -58,11 +60,18 @@ try {
   await settings.goto(base + '/#/pages/mine/index')
   const retry = settings.getByText('重新获取云端配置', { exact: true })
   await retry.waitFor()
-  fail = false
+  access = 'missing'
+  await Promise.all([
+    settings.waitForResponse(response => response.url().endsWith('/rpc/get_note_cloud_access') && response.status() === 404),
+    retry.click()
+  ])
+  await retry.waitFor()
+  assert.equal(await settings.getByText('云端存储', { exact: true }).count(), 0)
+  access = 'login'
   await retry.click()
   await settings.getByText('云端存储', { exact: true }).waitFor()
   assert.equal(await retry.count(), 0)
-  assert.equal(legacyReads, 1)
+  assert.equal(legacyReads, 0, 'the cloud access RPC is authoritative, including after a failed request')
   await offline.close()
   assert.deepEqual(errors, [])
   console.log('Passed: today default, timeline/images, real clipboard paste/save, local tool visibility, configuration retry')

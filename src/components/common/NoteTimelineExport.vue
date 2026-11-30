@@ -5,6 +5,7 @@ import NoteIcon from './NoteIcon.vue'
 import { useNotesStore } from '@/stores/notes'
 import { useAuthStore } from '@/stores/auth'
 import { getStorageMode } from '@/utils/storageMode'
+import { AI_NOTE_LABEL } from '@/utils/richText'
 import { saveTimelineImage, TimelineSaveError } from '@/api/timelineImageSave'
 // #ifdef H5
 import { captureTimelinePage } from '@/utils/timelineScreenshot'
@@ -68,7 +69,8 @@ async function exportImage() {
     // #endif
     if (!path) throw new Error('长图生成失败，请重试')
     if (!current()) throw new Error('页面已切换，请重新导出')
-    const destination = await saveTimelineImage(path, `时光记事-${store.selectedDay || '搜索结果'}-${Date.now()}.png`)
+    const includesAi = notes.some(note => note.content.startsWith(AI_NOTE_LABEL))
+    const destination = await saveTimelineImage(path, `时光记事-${store.selectedDay || '搜索结果'}-${Date.now()}.png`, includesAi)
     uni.hideLoading()
     uni.showToast({ title: destination === 'download' ? '整页长图已下载' : destination === 'album' ? '整页长图已保存到相册' : '整页长图已保存', icon: 'none' })
   } catch (cause) {
@@ -97,7 +99,7 @@ function openAlbumSettings() {
 
 <template>
   <view class="timeline-export">
-    <button class="note-toolbar-action" aria-label="导出整页长截图" :aria-busy="busy" :aria-disabled="disabled || busy" :disabled="disabled" @tap="exportImage">
+    <button class="note-toolbar-action" aria-label="导出整页长截图" :aria-busy="busy" :aria-disabled="disabled || busy" :disabled="disabled || busy" @tap="exportImage">
       <NoteIcon id="export-icon" class="wxml2canvas-item" data-component="true" name="download" :size="20" />
     </button>
     <NoteActionSheet v-model:show="permissionOpen" title="允许保存到相册" description="请在设置中允许保存到相册，然后重新点击导出。" :items="[{ value: 'settings', label: '打开设置', icon: 'settings' }]" @select="openAlbumSettings" />
