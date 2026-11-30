@@ -2,8 +2,8 @@
   "name": "时光记事",
   "appid": "__UNI__NOTETIME",
   "description": "时间轴记事本 · Apple Design 风格",
-  "versionName": "1.0.7",
-  "versionCode": "107",
+  "versionName": "1.0.8",
+  "versionCode": "109",
   "transformPx": false,
   "networkTimeout": {
     "request": 20000

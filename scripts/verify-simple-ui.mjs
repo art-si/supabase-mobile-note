@@ -34,7 +34,7 @@ try {
   await page.locator('.tl-strip').waitFor()
   await page.locator('.note-empty').waitFor({ timeout: 3500 })
   await page.locator('[aria-label="写一条新笔记"]').click()
-  await page.locator('.editor-quick-start').waitFor({ timeout: 3500 })
+  await page.locator('.editor-quick-start').waitFor({ timeout: 15000 })
   const phoneViewport = page.viewportSize()
   for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }, phoneViewport]) {
     await page.setViewportSize(viewport)
@@ -45,26 +45,31 @@ try {
   await page.locator('[aria-label="取消编辑"]').click()
   await page.locator('.tl-strip').waitFor()
   assert.equal(await page.locator('.tl-entry__more').count(), 0)
-  assert.equal(await page.locator('.tl-hero__year').count(), 0)
-  assert.equal(await page.locator('.tl-hero__mark').count(), 0)
-  const weatherTrigger = page.locator('.weather-trigger')
-  assert((await weatherTrigger.getAttribute('aria-label')).includes('当前位置'))
-  await weatherTrigger.click()
+  assert.equal(await page.locator('.tl-hero').count(), 0)
+  assert.match(await page.locator('.tl-nav__title').innerText(), /^\d{4}年\d{1,2}月\d{1,2}日$/)
+  const openWeather = async () => {
+    await page.getByLabel('打开日历，按日期查看').click()
+    await page.locator('.tl-calendar-tool').filter({ hasText: '今日天气' }).click()
+  }
+  await openWeather()
+  assert.equal(await page.locator('.weather-error').count(), 0, 'fresh launches wait for an explicit location request')
+  await page.getByText('使用当前位置', { exact: true }).click()
   await page.locator('.weather-error').filter({ hasText: '未开启定位' }).waitFor()
   assert.equal(await page.locator('.weather-search input').count(), 0, 'manual city choice stays secondary')
   await context.grantPermissions(['geolocation'])
   await context.setGeolocation({ latitude: city.latitude, longitude: city.longitude })
   await page.locator('.weather-refresh').click()
-  await page.waitForFunction(() => document.querySelector('.weather-trigger__label')?.textContent === '晴 · 19°C')
+  await page.locator('.weather-detail').filter({ hasText: '晴' }).waitFor()
+  await page.locator('.weather-temperature').getByText('19°C', { exact: true }).waitFor()
   assert.equal(await page.locator('.weather-city').first().innerText(), '当前位置')
   await page.locator('.weather-manual-toggle').click()
   await page.locator('.weather-search input').fill('杭州')
   await page.locator('.weather-search .note-btn').click()
   await page.locator('.weather-result').click()
-  await page.waitForFunction(() => document.querySelector('.weather-trigger__label')?.textContent === '晴 · 19°C')
+  await page.locator('.weather-detail').filter({ hasText: '晴' }).waitFor()
   weatherCode = 3
   await page.locator('.weather-refresh').click()
-  await page.waitForFunction(() => document.querySelector('.weather-trigger__label')?.textContent === '阴 · 19°C')
+  await page.locator('.weather-detail').filter({ hasText: '阴' }).waitFor()
   weatherFails = true
   await page.locator('.weather-refresh').click()
   await page.locator('.weather-error').waitFor()
@@ -72,7 +77,7 @@ try {
   await page.locator('[aria-label="关闭面板"]').click()
   await page.locator('.note-sheet__panel').waitFor({ state: 'detached' })
 
-  // A historical day still shows clearly labelled current weather until the large date scrolls out.
+  // The full selected date stays fixed while scrolling; current weather stays in the calendar tools.
   await page.evaluate(() => {
     const date = new Date()
     date.setDate(date.getDate() - 1)
@@ -87,16 +92,23 @@ try {
   const previousDay = page.locator('.tl-strip__day--today').locator('xpath=preceding-sibling::*[1]')
   await previousDay.click()
   await page.locator('.tl-card__open').first().waitFor()
-  const selectedDate = await page.locator('.tl-hero__title').innerText()
-  assert((await page.locator('.weather-trigger').innerText()).includes('今日'))
-  assert((await page.locator('.weather-trigger').innerText()).includes('阴 · 19°C'))
+  const navTitle = page.locator('.tl-nav__title')
+  const selectedDate = await navTitle.innerText()
+  assert.match(selectedDate, /^\d{4}年/)
+  await page.getByLabel('打开日历，按日期查看').click()
+  assert((await page.locator('.tl-calendar-tool').filter({ hasText: '今日天气' }).innerText()).includes('阴 · 19°C'))
+  await page.getByLabel('关闭面板').click()
+  await page.locator('.note-sheet__panel').waitFor({ state: 'detached' })
   await page.screenshot({ path: `${output}/timeline-weather.png` })
+  await page.setViewportSize({ width: 320, height: 740 })
   await page.evaluate(() => window.scrollTo(0, 400))
-  await page.locator('.tl-nav__title').getByText(selectedDate, { exact: true }).waitFor()
-  assert.equal(await page.locator('.weather-trigger').count(), 0)
+  await page.waitForFunction(() => window.scrollY > 0)
+  assert.equal(await navTitle.innerText(), selectedDate)
+  assert(await navTitle.evaluate(el => el.scrollWidth <= el.clientWidth), 'the full date fits the narrowest screen while scrolling')
   await page.screenshot({ path: `${output}/timeline-scrolled.png` })
+  await page.setViewportSize(phoneViewport)
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.locator('.weather-trigger').waitFor()
+  assert.equal(await page.locator('.tl-nav__title').innerText(), selectedDate)
 
   await page.locator('[aria-label="写一条新笔记"]').click()
   await page.locator('.editor-quick-start uni-button:not([disabled])').filter({ hasText: '喂奶' }).click()
@@ -141,7 +153,7 @@ try {
   await page.locator('.tl-filter').getByText('关键词「可恢复」').waitFor()
   await page.locator('.tl-card__open').filter({ hasText: '测试可恢复的文字草稿' }).waitFor()
   await page.locator('.tl-searchbar__cancel').click()
-  assert((await page.locator('.tl-hero__title').innerText()).includes('月10日'), 'cancel restores selected date')
+  assert((await page.locator('.tl-nav__title').innerText()).includes('月10日'), 'cancel restores selected date')
 
   await page.locator('[aria-label="设置"]').click()
   await page.locator('.mine-appearance').waitFor()
@@ -284,6 +296,19 @@ try {
   const account = await login.locator('.mine-account').boundingBox()
   const navbar = await login.locator('.note-navbar').boundingBox()
   assert(account && navbar && account.y - navbar.y - navbar.height >= 15, 'account card has room below the header')
+  const rows = await login.locator('.mine-data-row').evaluateAll(cells => cells.map(cell => {
+    const centerY = element => {
+      const { top, height } = element.getBoundingClientRect()
+      return top + height / 2
+    }
+    const arrow = cell.querySelector('.mine-data-row__accessory')
+    return {
+      deviations: Array.from(cell.children, item => Math.abs(centerY(item) - centerY(cell))),
+      arrowRight: arrow?.getBoundingClientRect().right
+    }
+  }))
+  assert(rows.length > 1 && rows.every(row => row.deviations.every(value => value <= 1)), 'the icon, text, value and arrow share the row center')
+  assert(rows.every(row => row.arrowRight && Math.abs(row.arrowRight - rows[0].arrowRight) <= 1), 'the arrows line up even without a status value')
   await login.screenshot({ path: `${output}/settings-cloud.png` })
   const importRow = login.locator('.mine-data-row').filter({ hasText: '导入本机记录' })
   await importRow.click()

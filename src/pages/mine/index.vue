@@ -212,7 +212,7 @@ async function confirmMineAction() {
         <view class="mine-section note-card">
           <view class="mine-row">
             <view class="mine-row__label">
-              <NoteIcon name="palette" size="34rpx" />
+              <NoteIcon name="palette" :size="18" />
               <text>主题色</text>
             </view>
             <view class="mine-swatches">
@@ -238,7 +238,7 @@ async function confirmMineAction() {
           </view>
           <view class="mine-row mine-row--border">
             <view class="mine-row__label">
-              <NoteIcon name="settings" size="34rpx" />
+              <NoteIcon name="settings" :size="18" />
               <text>外观</text>
             </view>
           </view>
@@ -262,12 +262,12 @@ async function confirmMineAction() {
             :aria-pressed="storage.mode === 'local'"
             @tap="switchStorageMode('local')"
           >
-            <view class="mine-data-row__icon"><NoteIcon name="phone" size="32rpx" /></view>
+            <view class="mine-data-row__icon"><NoteIcon name="phone" :size="18" /></view>
             <view class="mine-storage-option__copy">
               <text class="mine-storage-option__title">本机存储</text>
               <text class="mine-storage-option__desc">无需登录，只保存在当前设备</text>
             </view>
-            <NoteIcon v-if="storage.mode === 'local'" name="check" size="32rpx" />
+            <NoteIcon v-if="storage.mode === 'local'" name="check" :size="18" />
           </button>
           <view v-if="storage.cloudAvailable" class="mine-storage-divider" />
           <button
@@ -277,12 +277,12 @@ async function confirmMineAction() {
             :aria-pressed="storage.mode === 'cloud'"
             @tap="switchStorageMode('cloud')"
           >
-            <view class="mine-data-row__icon"><NoteIcon name="cloud" size="32rpx" /></view>
+            <view class="mine-data-row__icon"><NoteIcon name="cloud" :size="18" /></view>
             <view class="mine-storage-option__copy">
               <text class="mine-storage-option__title">云端存储</text>
               <text class="mine-storage-option__desc">登录后核实授权，可跨设备查看</text>
             </view>
-            <NoteIcon v-if="storage.mode === 'cloud'" name="check" size="32rpx" />
+            <NoteIcon v-if="storage.mode === 'cloud'" name="check" :size="18" />
           </button>
           <view v-if="storage.configError" class="mine-storage-unavailable" role="status">
             <text>{{ storage.configError }}</text>
@@ -294,32 +294,32 @@ async function confirmMineAction() {
         <text class="mine-section-title">记录与备份</text>
         <view class="mine-section mine-data-list note-card">
           <button v-if="storage.mode === 'cloud'" class="mine-data-row" @tap="syncOpen = true">
-            <view class="mine-data-row__icon"><NoteIcon name="refresh" size="32rpx" /></view>
+            <view class="mine-data-row__icon"><NoteIcon name="refresh" :size="18" /></view>
             <text class="mine-data-row__label">同步状态</text>
             <text class="mine-data-row__value" :class="{ 'mine-data-row__value--alert': syncState.pending || syncState.error }">{{ !syncState.online ? '离线保存' : syncState.busy ? '同步中…' : syncState.pending ? syncState.pending + ' 条待同步' : '已同步' }}</text>
-            <NoteIcon name="chevron-right" size="24rpx" />
+            <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
           </button>
           <button v-if="storage.mode === 'cloud' && localNoteCount > 0" class="mine-data-row" @tap="importLocalRecords">
-            <view class="mine-data-row__icon"><NoteIcon name="journal" size="32rpx" /></view>
+            <view class="mine-data-row__icon"><NoteIcon name="journal" :size="18" /></view>
             <text class="mine-data-row__label">导入本机记录</text>
             <text class="mine-data-row__value">{{ localNoteCount }} 条</text>
-            <NoteIcon name="chevron-right" size="24rpx" />
+            <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
           </button>
           <button v-if="canBackup" class="mine-data-row" @tap="openBackup">
-            <view class="mine-data-row__icon"><NoteIcon name="phone" size="32rpx" /></view>
+            <view class="mine-data-row__icon"><NoteIcon name="phone" :size="18" /></view>
             <text class="mine-data-row__label">备份到本机</text>
             <text class="mine-data-row__value">离线副本</text>
-            <NoteIcon name="chevron-right" size="24rpx" />
+            <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
           </button>
           <button class="mine-data-row" @tap="archiveOpen = true">
-            <view class="mine-data-row__icon"><NoteIcon name="time" size="32rpx" /></view>
+            <view class="mine-data-row__icon"><NoteIcon name="time" :size="18" /></view>
             <text class="mine-data-row__label">回收站与编辑历史</text>
-            <NoteIcon name="chevron-right" size="24rpx" />
+            <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
           </button>
         </view>
         <text class="mine-data-caption">已删除记录和修改前版本保留在这台设备，可随时恢复。</text>
 
-        <text class="mine-version mine-about">时光记事 · 1.0.7</text>
+        <text class="mine-version mine-about">时光记事 · 1.0.8</text>
 
         <button v-if="storage.mode === 'cloud'" class="note-btn note-btn--danger mine-logout" @tap="logout">
           <NoteIcon name="logout" size="32rpx" />
@@ -440,13 +440,14 @@ async function confirmMineAction() {
 
 .mine-section {
   margin-top: 12rpx;
-  padding: 4rpx 24rpx 16rpx;
+  padding: 4rpx 16px 16rpx;
   border-radius: 28rpx;
   box-shadow: var(--note-shadow-sm);
 }
 .mine-data-list { padding: 0 16px; }
 .mine-data-row {
-  position: relative; display: flex; align-items: center; gap: 12px;
+  position: relative; display: grid; align-items: center; column-gap: 12px;
+  grid-template-columns: 32px minmax(0, 1fr) auto 16px;
   width: 100%; min-height: 56px; margin: 0; padding: 10px 0;
   border: 0; border-radius: 0; background: transparent; color: var(--note-text-3);
   text-align: left; line-height: 1.4;
@@ -459,8 +460,9 @@ async function confirmMineAction() {
 .mine-data-row:active { background: var(--note-fill-2); }
 .mine-data-row__icon { display: flex; align-items: center; justify-content: center; flex: none;
   width: 32px; height: 32px; border-radius: 9px; color: var(--note-accent-text); background: var(--note-accent-soft); }
-.mine-data-row__label { flex: 1; min-width: 0; color: var(--note-text); font-size: var(--note-font-body); }
-.mine-data-row__value { flex: none; color: var(--note-text-2); font-size: var(--note-font-footnote); }
+.mine-data-row__label { grid-column: 2; min-width: 0; color: var(--note-text); font-size: var(--note-font-body); line-height: 1.4; }
+.mine-data-row__value { grid-column: 3; max-width: 8em; color: var(--note-text-2); font-size: var(--note-font-footnote); line-height: 1.4; text-align: right; overflow-wrap: anywhere; }
+.mine-data-row__accessory { grid-column: 4; justify-self: center; }
 .mine-data-row__value--alert { color: var(--note-accent-text); }
 .mine-data-caption { display: block; margin: 8px 12px 0; color: var(--note-text-2); font-size: var(--note-font-caption); line-height: 1.5; }
 .mine-backup { display: grid; gap: 12px; padding: 8px 16px 16px; color: var(--note-text-2); font-size: var(--note-font-subhead); line-height: 1.55; }
@@ -479,7 +481,8 @@ async function confirmMineAction() {
   color: var(--note-text-2);
   background: transparent;
   text-align: left;
-  gap: 18rpx;
+  gap: 12px;
+  line-height: 1.4;
 }
 
 .mine-storage-option::after {
@@ -506,6 +509,7 @@ async function confirmMineAction() {
   color: var(--note-text);
   font-size: var(--note-font-body);
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .mine-storage-option__desc {
@@ -560,6 +564,7 @@ async function confirmMineAction() {
   color: var(--note-text);
   font-size: var(--note-font-body);
   font-weight: 500;
+  line-height: 1.4;
 }
 
 .mine-row__value {

@@ -18,7 +18,7 @@ import { useNotesStore } from '@/stores/notes'
 import { useStorageModeStore } from '@/stores/storageMode'
 import { useWeatherStore } from '@/stores/weather'
 import type { Note } from '@/api/types'
-import { WEEKDAY_SHORT, dayKey, formatDayKey, formatTime, monthKey, parseDayKey, todayKey } from '@/utils/format'
+import { WEEKDAY_SHORT, dayKey, formatDayKey, formatTime, todayKey } from '@/utils/format'
 import { haptic } from '@/utils/haptic'
 import { renderNoteHtml } from '@/utils/richText'
 import { getSystemInsets } from '@/utils/systemInsets'
@@ -55,12 +55,9 @@ const dayBeforeSearch = ref(store.selectedDay || today)
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 // #ifdef H5
-let titleObserver: IntersectionObserver | null = null
 let stripObserver: ResizeObserver | null = null
 
-async function observeHeroTitle() {
-  titleObserver?.disconnect()
-  titleObserver = null
+async function observeDateStrip() {
   stripObserver?.disconnect()
   stripObserver = null
   await nextTick()
@@ -70,57 +67,15 @@ async function observeHeroTitle() {
     stripObserver = new ResizeObserver(() => { void alignDateStrip() })
     stripObserver.observe(strip)
   }
-  if (typeof IntersectionObserver === 'undefined') return
-  const title = document.querySelector('.tl-hero__title')
-  const nav = document.querySelector('.tl-nav')
-  if (!title || !nav) return
-  const navBottom = Math.ceil(nav.getBoundingClientRect().bottom)
-  titleObserver = new IntersectionObserver(([entry]) => {
-    if (entry) scrolled.value = entry.boundingClientRect.bottom <= navBottom
-  }, { rootMargin: `-${navBottom}px 0px 0px 0px`, threshold: [0, 1] })
-  titleObserver.observe(title)
 }
 
-onMounted(() => { void observeHeroTitle() })
-watch(searchOpen, () => { void observeHeroTitle() })
+onMounted(() => { void observeDateStrip() })
+watch(searchOpen, () => { void observeDateStrip() })
 // #endif
 
-const selectedDate = computed(() => (store.selectedDay ? parseDayKey(store.selectedDay) : null))
 const navTitle = computed(() => {
-  if (store.keyword) return '搜索'
-  if (selectedDate.value) return `${selectedDate.value.getMonth() + 1}月${selectedDate.value.getDate()}日`
-  return '时光记事'
-})
-const heroTitle = computed(() => {
-  if (store.keyword) return `“${store.keyword}”`
-  if (selectedDate.value) return `${selectedDate.value.getMonth() + 1}月${selectedDate.value.getDate()}日`
-  return '时光记事'
-})
-const heroEyebrow = computed(() => {
-  const base = selectedDate.value ?? new Date()
-  return `${base.getFullYear()}年 · 周${WEEKDAY_SHORT[base.getDay()]}`
-})
-
-const currentMonthPrefix = computed(() => {
-  const now = new Date()
-  return monthKey(now.getFullYear(), now.getMonth())
-})
-const monthTotal = computed(() =>
-  Object.entries(dayCounts.value).reduce(
-    (sum, [key, count]) => (key.startsWith(currentMonthPrefix.value) ? sum + count : sum),
-    0
-  )
-)
-const monthActiveDays = computed(
-  () =>
-    Object.entries(dayCounts.value).filter(
-      ([key, count]) => key.startsWith(currentMonthPrefix.value) && count > 0
-    ).length
-)
-const heroMeta = computed(() => {
-  if (store.keyword) return `${store.activeNotes.length} 条匹配结果`
-  if (store.selectedDay) return `${store.dayNotes.length} 条记录`
-  return `本月 ${monthTotal.value} 条记录 · ${monthActiveDays.value} 天留下痕迹`
+  if (searchOpen.value || store.keyword) return '搜索笔记'
+  return store.selectedDay ? formatDayKey(store.selectedDay) : '全部记录'
 })
 
 interface StripDay {
@@ -227,7 +182,7 @@ onLoad(async () => {
 })
 
 onShow(() => {
-  void weather.refresh()
+  if (weather.city) void weather.refresh()
   if (!booted.value) return
   void refreshTimeline()
 })
@@ -244,16 +199,12 @@ async function refreshTimeline() {
 onUnload(() => {
   if (searchTimer) clearTimeout(searchTimer)
   // #ifdef H5
-  titleObserver?.disconnect()
   stripObserver?.disconnect()
   // #endif
 })
 
 onPageScroll(({ scrollTop }) => {
-  // #ifdef H5
-  if (titleObserver) return
-  // #endif
-  const next = scrollTop > 24
+  const next = scrollTop > 0
   if (next !== scrolled.value) scrolled.value = next
 })
 
@@ -378,6 +329,7 @@ function openEditor(note?: Note) {
 
 function openAi(action: 'summary' | 'search') {
   if (!aiAvailable.value) return
+  calendarShow.value = false
   searchFocus.value = false
   uni.hideKeyboard()
   aiAction.value = action
@@ -413,13 +365,7 @@ function previewNoteImage(note: Note, index: number) {
       :style="{ '--note-safe-bottom': `${safeBottom}px`, '--note-status-inset': `${statusInset}px` }"
     >
       <view class="tl-nav note-material--thick wxml2canvas-item" :class="{ 'tl-nav--edge': scrolled || searchOpen }">
-        <button v-if="(!scrolled || capturing) && !searchOpen" class="weather-trigger" :aria-label="`${weather.city?.name || '当前位置'}今日天气：${weather.headerLabel}${weather.fresh && weather.error ? '，缓存' : ''}，查看详情`" @tap="weatherShow = true">
-          <NoteIcon id="weather-icon" class="wxml2canvas-item" data-component="true" :name="weather.icon" size="36rpx" />
-          <text v-if="store.selectedDay !== today && weather.fresh" class="weather-trigger__meta wxml2canvas-item" data-text="今日">今日</text>
-          <text class="weather-trigger__label wxml2canvas-item" :data-text="weather.headerLabel" :class="{ 'weather-trigger__label--report': weather.fresh }">{{ weather.headerLabel }}</text>
-          <text v-if="weather.fresh && weather.error" class="weather-trigger__meta wxml2canvas-item" data-text="缓存">缓存</text>
-        </button>
-        <text v-else class="tl-nav__title wxml2canvas-item" :data-text="navTitle">{{ navTitle }}</text>
+        <text class="tl-nav__title wxml2canvas-item" :data-text="navTitle">{{ navTitle }}</text>
         <view class="tl-nav__actions">
           <button
             class="note-toolbar-action"
@@ -474,16 +420,6 @@ function previewNoteImage(note: Note, index: number) {
       </view>
 
       <view class="tl-body">
-        <view v-if="!searchOpen" class="tl-hero wxml2canvas-item">
-          <text class="tl-hero__eyebrow wxml2canvas-item" :data-text="heroEyebrow">{{ heroEyebrow }}</text>
-          <text class="tl-hero__title wxml2canvas-item" :data-text="heroTitle">{{ heroTitle }}</text>
-          <view class="tl-hero__detail">
-            <text class="tl-hero__meta wxml2canvas-item" :data-text="heroMeta">{{ heroMeta }}</text>
-            <button v-if="aiAvailable && store.dayNotes.length && !store.activeLoading" class="tl-ai-link wxml2canvas-item" data-text="当天小结" aria-label="查看当天小结" @tap="openAi('summary')">当天小结</button>
-          </view>
-
-        </view>
-
         <view v-if="!searchOpen" class="tl-strip">
           <scroll-view
             class="tl-strip__scroll"
@@ -651,7 +587,23 @@ function previewNoteImage(note: Note, index: number) {
         v-model:show="calendarShow"
         :selected-day="store.selectedDay"
         @select="onSelectDay"
-      />
+      >
+        <template #tools>
+          <view class="tl-calendar-tools">
+            <button class="tl-calendar-tool" @tap="calendarShow = false; weatherShow = true">
+              <NoteIcon :name="weather.icon" :size="18" />
+              <text class="tl-calendar-tool__label">今日天气</text>
+              <text v-if="weather.city || weather.loading || weather.error" class="tl-calendar-tool__value">{{ weather.headerLabel }}{{ weather.fresh && weather.error ? '（缓存）' : '' }}</text>
+              <NoteIcon name="chevron-right" :size="14" />
+            </button>
+            <button v-if="aiAvailable && store.dayNotes.length && !store.activeLoading" class="tl-calendar-tool" aria-label="查看当天小结" @tap="openAi('summary')">
+              <NoteIcon name="sparkles" :size="18" />
+              <text class="tl-calendar-tool__label">当天小结</text>
+              <NoteIcon name="chevron-right" :size="14" />
+            </button>
+          </view>
+        </template>
+      </NoteCalendar>
 
       <NoteTabBar id="timeline-tabbar" class="wxml2canvas-item" data-component="true" active="timeline" />
       <!-- #ifdef MP-WEIXIN -->
@@ -665,35 +617,16 @@ function previewNoteImage(note: Note, index: number) {
 .tl-search-options { display: flex; flex: 0 0 100%; align-items: center; gap: 20px; }
 .tl-search-options .tl-ai-link--search { flex: initial; }
 
-.tl-hero__detail { display: flex; align-items: center; gap: 10px; min-height: 24px; }
 .tl-ai-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; margin: 0; border: 0; background: transparent; color: var(--note-accent-text); font-size: var(--note-font-footnote); }
-.tl-hero__detail .tl-ai-link { position: relative; min-height: 24px; line-height: 1.5; overflow: visible; }
-.tl-hero__detail .tl-ai-link::before { content: ''; position: absolute; height: 44px; inset: auto 0 -4px; }
 .tl-ai-link::after { border: 0; }
 .tl-ai-link:active { opacity: .6; }
 .tl-ai-link--search { flex: 0 0 100%; justify-content: flex-start; padding: 0; }
-.weather-trigger {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  min-height: 44px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  color: var(--note-text-2);
-  font-size: var(--note-font-subhead);
-  text-align: left;
-}
-.weather-trigger::after { border: 0; }
-.weather-trigger:active { opacity: 0.6; }
-.weather-trigger__label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.weather-trigger__label--report { color: var(--note-text); font-weight: 600; }
-.weather-trigger__meta { flex: none; white-space: nowrap; font-size: var(--note-font-caption); }
-.weather-trigger, .tl-nav__title { animation: tl-nav-label-in var(--note-duration-fast) ease-out; }
-@keyframes tl-nav-label-in { from { opacity: 0; } to { opacity: 1; } }
+.tl-calendar-tools { margin: 0 16px 8px; border-top: 1rpx solid var(--note-separator); }
+.tl-calendar-tool { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; margin: 0; border: 0; background: transparent; color: var(--note-accent-text); text-align: left; line-height: 1.4; }
+.tl-calendar-tool::after { border: 0; }
+.tl-calendar-tool:active { background: var(--note-fill-2); }
+.tl-calendar-tool__label { flex: 1; min-width: 0; color: var(--note-text); font-size: var(--note-font-body); }
+.tl-calendar-tool__value { max-width: 45%; color: var(--note-text-2); font-size: var(--note-font-footnote); text-align: right; overflow-wrap: anywhere; }
 .tl-page {
   --tl-header-h: calc(44px + var(--note-inset-top));
   --tl-nav-h: var(--tl-header-h);
@@ -756,8 +689,9 @@ function previewNoteImage(note: Note, index: number) {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--note-text);
-  font-size: var(--note-font-body);
+  font-size: clamp(12px, 3.5vw, 14px);
   font-weight: 700;
+  line-height: 1.4;
   letter-spacing: var(--note-track-title);
 }
 
@@ -851,48 +785,6 @@ function previewNoteImage(note: Note, index: number) {
 
 .tl-body {
   padding: calc(var(--tl-nav-h) + 8rpx) 0 0;
-}
-
-.tl-hero {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 12rpx var(--tl-gutter) 4px;
-  background: radial-gradient(ellipse at 92% 12%, rgba(var(--note-accent-rgb), .13), transparent 67%);
-}
-
-.tl-hero__eyebrow,
-.tl-hero__title,
-.tl-hero__meta {
-  position: relative;
-  z-index: 1;
-}
-
-
-.tl-hero__eyebrow {
-  color: var(--note-accent-text);
-  font-size: var(--note-font-caption);
-  font-weight: 700;
-  letter-spacing: var(--note-track-caption);
-}
-
-.tl-hero__title {
-  margin-top: 0rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--note-text);
-  font-size: var(--note-font-title1);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: var(--note-track-large);
-}
-
-.tl-hero__meta {
-  margin-top: 0;
-  color: var(--note-text-2);
-  font-size: var(--note-font-footnote);
 }
 
 .tl-strip {

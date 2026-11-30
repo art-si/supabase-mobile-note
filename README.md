@@ -70,7 +70,7 @@ cd android
 
 Android 系统栏使用 Capacitor 注入的 `--safe-area-inset-*` 与 CSS `env()` 合并计算，三键导航、手势导航和横屏侧边安全区共用这套间距。微信小程序的自定义顶部栏另外避让原生菜单胶囊。
 
-覆盖更新时保持包名 `com.shiguang.notes` 与上述签名不变，递增 `android/app/build.gradle` 的 `versionCode`，并同步应用版本。直接安装新版即可保留本机笔记，无需卸载。当前版本为 1.0.7（108），与已交付的 1.0（1）使用同一证书。旧包及新包的证书 SHA-256 均应为 `39c6ddf89820b34bd34f6a942536f06f02bc6983d63178c65baba86a6aa76d56`。
+覆盖更新时保持包名 `com.shiguang.notes` 与上述签名不变，递增 `android/app/build.gradle` 的 `versionCode`，并同步应用版本。直接安装新版即可保留本机笔记，无需卸载。当前版本为 1.0.8（109），与已交付的 1.0（1）使用同一证书。旧包及新包的证书 SHA-256 均应为 `39c6ddf89820b34bd34f6a942536f06f02bc6983d63178c65baba86a6aa76d56`。
 
 
 仅在用户明确要求打包时生成 APK。正式发布仍需规划签名及发布流程。

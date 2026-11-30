@@ -38,6 +38,7 @@ const iconSize = computed(() => (typeof props.size === 'number' ? `${props.size}
 }
 
 .note-icon__glyph {
+  display: block;
   font-family: 'Note Icons' !important;
   font-size: inherit;
   font-style: normal;

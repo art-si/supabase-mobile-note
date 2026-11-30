@@ -28,7 +28,7 @@ export async function captureTimelinePage(): Promise<string> {
         .tl-nav, .tl-searchbar { position: absolute !important; }
         .note-tabbar { position: absolute !important; bottom: 0 !important; }
         .tl-day__head { position: relative !important; top: auto !important; }
-        .weather-trigger, .tl-nav__title { opacity: 1 !important; }
+        .tl-nav__title { opacity: 1 !important; }
         .tl-nav .note-toolbar-action, .tl-nav .note-toolbar-action[disabled]:not([type]) {
           opacity: 1 !important; background: transparent !important; color: var(--note-accent) !important;
         }

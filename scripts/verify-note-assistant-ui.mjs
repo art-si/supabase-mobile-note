@@ -89,6 +89,7 @@ try {
     })
     await page.goto(base)
     await page.reload()
+    await page.getByLabel('打开日历，按日期查看').click()
     await page.getByLabel('查看当天小结').click()
     await page.getByText('生成小结', { exact: true }).click()
     await page.getByText('当天有一条记录', { exact: true }).waitFor()

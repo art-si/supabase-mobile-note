@@ -1031,6 +1031,9 @@ function keepDraftAndExit() {
   margin: 16rpx 0;
 }
 .editor-quick-start button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   margin: 0;
   padding: 0 20rpx;
@@ -1039,7 +1042,7 @@ function keepDraftAndExit() {
   background: var(--note-fill-2);
   color: var(--note-text-2);
   font-size: var(--note-font-subhead);
-  line-height: 44px;
+  line-height: 1.4;
 }
 .editor-quick-start button::after, .editor-phrase-insert::after {
   border: 0;
@@ -1057,6 +1060,8 @@ function keepDraftAndExit() {
   border-bottom: 1rpx solid var(--note-separator);
 }
 .editor-phrase-insert {
+  display: flex;
+  align-items: center;
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -1067,6 +1072,7 @@ function keepDraftAndExit() {
   color: var(--note-text);
   text-align: left;
   font-size: var(--note-font-body);
+  line-height: 1.4;
 }
 .editor-phrase-insert:active {
   color: var(--note-accent-text);
@@ -1120,7 +1126,8 @@ function keepDraftAndExit() {
 }
 
 .editor-nav-btn--save {
-  border: 0; background: transparent; line-height: 44px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; line-height: 1.4; font-weight: 700;
 }
 .editor-nav-btn--save:active:not([disabled]) { opacity: .6; }
 .editor-nav-btn--save::after {

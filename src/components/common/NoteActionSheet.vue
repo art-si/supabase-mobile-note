@@ -33,15 +33,11 @@ function select(value: string) {
         :class="{ 'note-action-sheet__row--danger': item.danger }"
         @tap="select(item.value)"
       >
-        <view class="note-action-sheet__icon"><NoteIcon :name="item.icon" size="36rpx" /></view>
+        <view class="note-action-sheet__icon"><NoteIcon :name="item.icon" :size="20" /></view>
         <text class="note-action-sheet__label">{{ item.label }}</text>
-        <!-- #ifdef MP-WEIXIN -->
         <view class="note-action-sheet__chevron">
-        <!-- #endif -->
-          <NoteIcon name="chevron-right" size="28rpx" />
-        <!-- #ifdef MP-WEIXIN -->
+          <NoteIcon name="chevron-right" :size="14" />
         </view>
-        <!-- #endif -->
       </button>
     </view>
     <template #footer>
@@ -53,8 +49,6 @@ function select(value: string) {
 </template>
 
 <style scoped lang="scss">
-@use '@/styles/weixin';
-
 .note-action-sheet {
   display: grid;
   gap: 10rpx;
@@ -69,9 +63,10 @@ function select(value: string) {
 }
 
 .note-action-sheet__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
   align-items: center;
-  gap: 18rpx;
+  gap: 12px;
   width: 100%;
   min-height: 60px;
   margin: 0;
@@ -81,6 +76,7 @@ function select(value: string) {
   color: var(--note-text);
   background: var(--note-surface-2);
   text-align: left;
+  line-height: 1.4;
   transition: background-color var(--note-duration-fast) var(--note-ease);
 }
 
@@ -93,8 +89,12 @@ function select(value: string) {
   background: var(--note-fill);
 }
 
-@include weixin.selector('.note-action-sheet__row > :last-child', '.note-action-sheet__chevron') {
-  flex: none;
+.note-action-sheet__chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 36px;
   color: var(--note-text-3);
 }
 
@@ -123,10 +123,8 @@ function select(value: string) {
   border-color: var(--note-danger-soft);
 }
 
-@include weixin.selector(
-  '.note-action-sheet__row--danger .note-action-sheet__icon, .note-action-sheet__row--danger > :last-child',
-  '.note-action-sheet__row--danger .note-action-sheet__icon, .note-action-sheet__row--danger .note-action-sheet__chevron'
-) {
+.note-action-sheet__row--danger .note-action-sheet__icon,
+.note-action-sheet__row--danger .note-action-sheet__chevron {
   color: var(--note-danger);
 }
 

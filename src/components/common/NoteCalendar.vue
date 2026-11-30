@@ -6,13 +6,13 @@ import { useNotesStore } from '@/stores/notes'
 import { WEEKDAY_SHORT, dayKey, formatDayKey, parseDayKey, todayKey } from '@/utils/format'
 import { haptic } from '@/utils/haptic'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   show: boolean
   title?: string
   showCounts?: boolean
   selectedDay: string
   selectedTime?: string
-}>()
+}>(), { showCounts: true })
 
 const emit = defineEmits<{
   'update:show': [value: boolean]
@@ -162,6 +162,8 @@ function changeTime(event: { detail: { value: number[] } }) {
 
       <text v-if="selectedTime === undefined && showCounts !== false" class="cal__summary" role="status">{{ summary }}</text>
     </view>
+
+    <slot name="tools" />
 
     <view v-if="selectedTime !== undefined" class="cal__time">
       <text class="cal__time-label">时间 · {{ selectedTime }}</text>
