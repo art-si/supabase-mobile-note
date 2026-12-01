@@ -287,9 +287,16 @@ function onTouchCancel() {
         </button>
       </view>
 
+      <!-- #ifdef H5 -->
+      <view class="note-sheet__body">
+        <slot />
+      </view>
+      <!-- #endif -->
+      <!-- #ifndef H5 -->
       <scroll-view class="note-sheet__body" scroll-y :show-scrollbar="false">
         <slot />
       </scroll-view>
+      <!-- #endif -->
 
       <view v-if="slots.footer" class="note-sheet__footer">
         <slot name="footer" />
@@ -414,6 +421,17 @@ function onTouchCancel() {
   max-height: 68dvh;
   overscroll-behavior: contain;
 }
+
+/* #ifdef H5 */
+.note-sheet__body {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.note-sheet__body::-webkit-scrollbar {
+  display: none;
+}
+/* #endif */
 
 .note-sheet__footer {
   flex: none;
