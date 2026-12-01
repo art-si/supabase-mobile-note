@@ -18,6 +18,8 @@ Apple Design 风格的时间轴记事本。骨架来自 `supabase-mobile-tms-dri
 - 设置：主题色（蓝 / 靛 / 青）、存储方式；登录云端后显示账号与头像
 - 外观支持跟随系统、浅色与深色；主题色、系统栏和弹窗材质同步切换
 
+天气仍由 Open-Meteo 提供。预报和城市搜索优先通过本项目的 `note-weather` Edge Function 获取，并支持直连备用。部署函数时需允许本机模式通过项目的公开客户端密钥调用，无需用户登录。
+
 ## 技术栈
 
 - uni-app（Vue 3 + Vite + TypeScript），H5 为主，保留微信小程序条件编译
@@ -70,7 +72,7 @@ cd android
 
 Android 系统栏使用 Capacitor 注入的 `--safe-area-inset-*` 与 CSS `env()` 合并计算，三键导航、手势导航和横屏侧边安全区共用这套间距。微信小程序的自定义顶部栏另外避让原生菜单胶囊。
 
-覆盖更新时保持包名 `com.shiguang.notes` 与上述签名不变，递增 `android/app/build.gradle` 的 `versionCode`，并同步应用版本。直接安装新版即可保留本机笔记，无需卸载。当前版本为 1.0.8（109），与已交付的 1.0（1）使用同一证书。旧包及新包的证书 SHA-256 均应为 `39c6ddf89820b34bd34f6a942536f06f02bc6983d63178c65baba86a6aa76d56`。
+覆盖更新时保持包名 `com.shiguang.notes` 与上述签名不变，递增 `android/app/build.gradle` 的 `versionCode`，并同步应用版本。直接安装新版即可保留本机笔记，无需卸载。已交付的 1.0.8（109）和 1.0（1）使用同一证书。旧包及新包的证书 SHA-256 均应为 `39c6ddf89820b34bd34f6a942536f06f02bc6983d63178c65baba86a6aa76d56`。
 
 
 仅在用户明确要求打包时生成 APK。正式发布仍需规划签名及发布流程。

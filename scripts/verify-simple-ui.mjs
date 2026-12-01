@@ -13,6 +13,8 @@ const city = { id: 1, name: '杭州', admin1: '浙江', country: '中国', latit
 try {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' })
   const page = await context.newPage()
+  const today = new Date()
+  await page.clock.setFixedTime(new Date(today.getFullYear(), today.getMonth(), 15, 12))
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.setDefaultTimeout(8000)
@@ -23,6 +25,7 @@ try {
     await cloudConfigGate
     await route.fulfill({ json: 'closed' })
   })
+  await page.route('**/functions/v1/note-weather', route => route.fulfill({ status: 503 }))
   await page.route('https://geocoding-api.open-meteo.com/**', route => route.fulfill({ json: { results: [city] } }))
   await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client?*', route => route.fulfill({ json: {} }))
   let weatherFails = false

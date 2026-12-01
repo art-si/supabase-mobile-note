@@ -1,3 +1,5 @@
+import { request } from './supabase'
+
 export interface WeatherCity {
   id: number
   name: string
@@ -57,7 +59,7 @@ export async function getWeatherLocation(): Promise<WeatherCity> {
   const lon = Number(longitude.toFixed(2))
   let name = '当前位置'
   try {
-    const data = await getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`)
+    const data = await getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`, 3000)
     if (record(data)) {
       const parts = [data.city, data.locality].filter((value): value is string => typeof value === 'string' && Boolean(value))
       name = [...new Set(parts)].join(' · ') || name
@@ -85,16 +87,32 @@ export function isWeatherReport(value: unknown): value is WeatherReport {
   )
 }
 
-function getJson(url: string): Promise<unknown> {
+function getJson(url: string, timeout = 8000): Promise<unknown> {
   return new Promise((resolve, reject) => uni.request({
-    url, timeout: 8000,
+    url, timeout,
     success: response => response.statusCode === 200 ? resolve(response.data) : reject(new Error('天气服务暂不可用，请稍后重试')),
     fail: () => reject(new Error('无法获取天气，请检查网络后重试'))
   }))
 }
 
+type WeatherQuery =
+  | { action: 'search'; name: string }
+  | { action: 'forecast'; latitude: number; longitude: number }
+
+async function getMeteoJson(query: WeatherQuery, directUrl: string): Promise<unknown> {
+  try {
+    return await request<unknown>('/functions/v1/note-weather', {
+      method: 'POST', body: query, timeoutMs: 8000
+    })
+  } catch {
+    return getJson(directUrl)
+  }
+}
+
 export async function searchWeatherCities(name: string): Promise<WeatherCity[]> {
-  const data = await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name.trim())}&count=5&language=zh&format=json`)
+  const keyword = name.trim()
+  const data = await getMeteoJson({ action: 'search', name: keyword },
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(keyword)}&count=5&language=zh&format=json`)
   if (!record(data) || !Array.isArray(data.results)) return []
   return data.results.flatMap((item: unknown) => {
     if (!record(item)) return []
@@ -104,7 +122,9 @@ export async function searchWeatherCities(name: string): Promise<WeatherCity[]> 
 }
 
 export async function getCityWeather(city: WeatherCity): Promise<WeatherReport> {
-  const data = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`)
+  const { latitude, longitude } = city
+  const data = await getMeteoJson({ action: 'forecast', latitude, longitude },
+    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`)
   if (!record(data) || !record(data.current) || !record(data.daily)) throw new Error('天气数据暂不可用，请稍后重试')
   const report = {
     temperature: data.current.temperature_2m, code: data.current.weather_code,

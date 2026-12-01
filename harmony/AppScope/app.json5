@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.shiguang.timeline.notes",
     "vendor": "shiguang",
-    "versionCode": 110,
-    "versionName": "1.0.8",
+    "versionCode": 111,
+    "versionName": "1.0.9",
     "icon": "$media:note_launcher",
     "label": "$string:app_name"
   }
