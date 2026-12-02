@@ -1,0 +1,6 @@
+{
+  "layered-image": {
+    "background": "$media:note_launcher_background",
+    "foreground": "$media:note_launcher_foreground"
+  }
+}
