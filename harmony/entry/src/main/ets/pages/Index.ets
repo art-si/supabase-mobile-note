@@ -7,7 +7,7 @@ import { BRIDGE_PERMISSION, localAssets, NOTE_ORIGIN, NOTE_PAGE, NoteHost } from
 @Entry
 @Component
 struct Index {
-  @StorageProp('noteHarmonyDark') private dark: boolean = false
+  @StorageProp('noteHarmonyBackground') private pageBackground: string = ''
   private controller: webview.WebviewController = new webview.WebviewController()
   private context: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext
   private host: NoteHost = new NoteHost(this.context)
@@ -98,6 +98,7 @@ struct Index {
       Web({ src: '', controller: this.controller })
         .width('100%')
         .height('100%')
+        .backgroundColor(this.pageBackground || $r('app.color.launch_background'))
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .fileAccess(false)
@@ -119,7 +120,7 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.dark ? '#19191A' : '#F9FAFC')
+    .backgroundColor(this.pageBackground || $r('app.color.launch_background'))
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
   }
 }

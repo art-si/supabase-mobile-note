@@ -67,10 +67,10 @@ export class NoteHost {
   }
 
   async setDark(dark: boolean): Promise<void> {
-    AppStorage.setOrCreate('noteHarmonyDark', dark)
+    const background = dark ? '#000000' : '#F2F2F7'
+    AppStorage.setOrCreate('noteHarmonyBackground', background)
     try {
       const main = await window.getLastWindow(this.context)
-      const background = dark ? '#000000' : '#F2F2F7'
       const foreground = dark ? '#FFFFFF' : '#1C1C1E'
       await main.setWindowSystemBarProperties({
         statusBarColor: background, statusBarContentColor: foreground,
