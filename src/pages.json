@@ -36,10 +36,20 @@
     }
   ],
   "globalStyle": {
-    "navigationBarTextStyle": "black",
     "navigationBarTitleText": "时光记事",
+    // #ifdef MP-WEIXIN
+    "navigationBarTextStyle": "@navigationText",
+    "navigationBarBackgroundColor": "@background",
+    "backgroundColor": "@background",
+    "backgroundColorTop": "@background",
+    "backgroundColorBottom": "@background",
+    "backgroundTextStyle": "@refreshText",
+    // #endif
+    // #ifndef MP-WEIXIN
+    "navigationBarTextStyle": "black",
     "navigationBarBackgroundColor": "#f2f2f7",
     "backgroundColor": "#f2f2f7",
+    // #endif
     "rpxCalcMaxDeviceWidth": 430,
     "rpxCalcBaseDeviceWidth": 375
   }

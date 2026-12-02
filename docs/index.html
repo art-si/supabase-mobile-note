@@ -8,8 +8,8 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" data-note-dark />
+    <meta name="theme-color" content="#f2f2f7" />
     <link rel="icon" type="image/svg+xml" href="./assets/favicon-CY0KWKRW.svg" />
     <title>时光记事</title>
     <style>
@@ -18,14 +18,7 @@
       #app {
         min-height: 100%;
         margin: 0;
-        background: #f2f2f7;
-      }
-      @media (prefers-color-scheme: dark) {
-        html,
-        body,
-        #app {
-          background: #000;
-        }
+        background: var(--note-boot-bg, #f2f2f7);
       }
       .app-boot {
         position: fixed;
@@ -36,8 +29,8 @@
         align-items: center;
         justify-content: center;
         gap: 16px;
-        color: rgba(60, 60, 67, 0.6);
-        background: #f2f2f7;
+        color: var(--note-boot-secondary, #62626a);
+        background: var(--note-boot-bg, #f2f2f7);
         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       }
       .app-boot__mark {
@@ -47,7 +40,7 @@
         box-shadow: 0 12px 28px rgba(0, 122, 255, 0.28);
       }
       .app-boot strong {
-        color: #1c1c1e;
+        color: var(--note-boot-title, #1c1c1e);
         font-size: 19px;
         font-weight: 700;
         letter-spacing: 0.2px;
@@ -56,17 +49,32 @@
         margin-top: -10px;
         font-size: 13px;
       }
-      @media (prefers-color-scheme: dark) {
-        .app-boot {
-          color: rgba(235, 235, 245, 0.6);
-          background: #000;
-        }
-        .app-boot strong {
-          color: #f5f5f7;
-        }
+    </style>
+    <style media="(prefers-color-scheme: dark)" data-note-dark>
+      :root {
+        --note-boot-bg: #000000;
+        --note-boot-secondary: rgba(235, 235, 245, 0.6);
+        --note-boot-title: #ffffff;
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-D5qrgC1o.js"></script>
+    <script>
+      // Apply the saved appearance before the WebView paints or the app bundle loads.
+      try {
+        let mode = localStorage.getItem('note-appearance');
+        if (mode && mode.startsWith('{')) {
+          const saved = JSON.parse(mode);
+          mode = saved.type === 'string' && Object.keys(saved).length === 2 ? saved.data : null;
+        }
+        if (mode === 'light' || mode === 'dark') {
+          for (const element of document.querySelectorAll('[data-note-dark]')) {
+            element.media = mode === 'dark' ? 'all' : 'not all';
+          }
+        }
+      } catch {
+        // The media queries follow the system when storage is unavailable.
+      }
+    </script>
+    <script type="module" crossorigin src="./assets/index-DY_fV49q.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C8LpGkvR.css">
   </head>
   <body>

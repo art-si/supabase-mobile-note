@@ -16,7 +16,7 @@ try {
     })
     try {
       await context.addInitScript(mode => {
-        localStorage.setItem('note-appearance', JSON.stringify({ type: 'string', data: mode }))
+        localStorage.setItem('note-appearance', mode === 'light' ? JSON.stringify({ type: 'string', data: mode }) : mode)
       }, appearance)
       await context.route('**/rest/v1/rpc/get_note_cloud_access', route => route.fulfill({ json: 'login' }))
       const page = await context.newPage()
@@ -26,8 +26,29 @@ try {
       const surface = dark ? 'rgb(28, 28, 30)' : 'rgb(255, 255, 255)'
       const color = (locator, property) => locator.evaluate((el, name) => getComputedStyle(el)[name], property)
       const shot = name => page.screenshot({ path: join(output, appearance + '-' + name + '.png') })
-      await page.goto(base)
+      let resumeStartup
+      const startupGate = new Promise(resolve => { resumeStartup = resolve })
+      const holdScripts = async route => {
+        if (route.request().resourceType() === 'script') await startupGate
+        await route.fallback()
+      }
+      await page.route('**/*', holdScripts)
+      const browserColor = () => page.evaluate(() => Array.from(document.querySelectorAll('meta[name="theme-color"]'))
+        .find(meta => !meta.media || matchMedia(meta.media).matches)?.content)
+      const expectedBackground = dark ? 'rgb(0, 0, 0)' : 'rgb(242, 242, 247)'
+      try {
+        await page.goto(base, { waitUntil: 'commit' })
+        const boot = page.locator('.app-boot')
+        await boot.waitFor()
+        assert.equal(await color(boot, 'backgroundColor'), expectedBackground, appearance + ' initial splash')
+        assert.equal(await browserColor(), dark ? '#000000' : '#f2f2f7', appearance + ' browser chrome at launch')
+        await shot('startup')
+      } finally {
+        resumeStartup()
+        await page.unroute('**/*', holdScripts)
+      }
       await page.locator('.tl-strip').waitFor()
+      assert.equal(await color(page.locator('#app'), 'backgroundColor'), expectedBackground, appearance + ' mounted background')
       await page.locator('.note-empty').waitFor()
       const search = page.getByLabel('搜索笔记', { exact: true })
       const searchColor = await color(search, 'color')

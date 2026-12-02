@@ -75,7 +75,20 @@ Android 系统栏使用 Capacitor 注入的 `--safe-area-inset-*` 与 CSS `env()
 覆盖更新时保持包名 `com.shiguang.notes` 与上述签名不变，递增 `android/app/build.gradle` 的 `versionCode`，并同步应用版本。直接安装新版即可保留本机笔记，无需卸载。已交付的 1.0.8（109）和 1.0（1）使用同一证书。旧包及新包的证书 SHA-256 均应为 `39c6ddf89820b34bd34f6a942536f06f02bc6983d63178c65baba86a6aa76d56`。
 
 
-仅在用户明确要求打包时生成 APK。正式发布仍需规划签名及发布流程。
+### Android 应用市场正式包
+
+正式版使用包名 `com.shiguang.notes`。先构建最新页面，再生成 release APK。
+
+```powershell
+pnpm build:h5
+pnpm exec cap copy android
+cd android
+.\gradlew.bat :app:assembleRelease
+```
+
+将 `app/build/outputs/apk/release/app-release-unsigned.apk` 用应用的正式发布密钥签名，再用 Android SDK 的 `apksigner verify --verbose --print-certs` 核对证书。每次市场更新沿用同一正式签名并递增 `versionCode`。密钥和口令由发布人保管在代码库之外。
+
+已安装同包名调试版的设备无法直接覆盖为市场版。切换前可在设置中导出本机笔记，确认备份后再迁移。本机笔记随卸载而删除。
 
 ## 数据库
 

@@ -1,0 +1,12 @@
+{
+  "light": {
+    "background": "#f2f2f7",
+    "navigationText": "black",
+    "refreshText": "dark"
+  },
+  "dark": {
+    "background": "#000000",
+    "navigationText": "white",
+    "refreshText": "light"
+  }
+}

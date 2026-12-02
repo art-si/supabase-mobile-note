@@ -25,6 +25,9 @@ watch(
     root.classList.toggle('note-appearance-dark', dark)
     root.classList.toggle('note-appearance-light', !dark)
     root.style.colorScheme = dark ? 'dark' : 'light'
+    document.querySelectorAll('[data-note-dark]').forEach((element) => {
+      element.setAttribute('media', dark ? 'all' : 'not all')
+    })
     // #ifdef HARMONY_SHELL
     window.NoteHarmony?.setDark(dark)
     // #endif
