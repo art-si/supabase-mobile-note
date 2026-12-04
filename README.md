@@ -53,6 +53,8 @@ pnpm font:css         # 重新生成内嵌 UI 字体 CSS
 
 使用 DevEco Studio 26.0.0 和配套 HarmonyOS SDK。安装前端依赖后执行 `pnpm harmony:sync`，再用 DevEco Studio 打开 `harmony/` 运行 `entry`。修改 H5 后重新执行同步命令。命令行构建时将 DevEco 的 `tools/hvigor/bin` 加入 PATH，将 `DEVECO_SDK_HOME` 指向 DevEco 的 `sdk`，然后执行 `pnpm build:harmony`。HAP 输出到 `harmony/entry/build/default/outputs/default/`。真机安装需要在 DevEco 的 Signing Configs 中配置对应设备的签名。
 
+应用市场发布包使用 HarmonyOS SDK 26.0.0.105 Release 构建。打包后检查 `.app` 内 `pack.info` 的 `apiVersion.releaseType` 为 `Release`，再上传至 AppGallery Connect。
+
 ### Android 手机测试包
 
 测试包使用 Capacitor 加载打包进应用的 H5 页面，支持 Android 7.0 及以上；这是用于真机验证的调试包。手机应用与浏览器各自保存本机笔记，卸载应用或清除应用数据会删除应用内的本机笔记。
