@@ -21,7 +21,7 @@ const iconSize = computed(() => (typeof props.size === 'number' ? `${props.size}
   <view
     class="note-icon"
     :class="{ 'note-icon--refresh': props.name === 'refresh' }"
-    :style="{ width: iconSize, height: iconSize, fontSize: iconSize, color: props.color || 'inherit' }"
+    :style="{ width: iconSize, height: iconSize, fontSize: iconSize, color: props.color || undefined }"
     aria-hidden="true"
   >
     <text class="note-icon__glyph wxml2canvas-item" :data-icon="iconGlyphs[props.name].charCodeAt(0).toString(16)">{{ iconGlyphs[props.name] }}</text>

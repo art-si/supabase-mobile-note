@@ -1,40 +1,141 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import NoteRecordIcon from './NoteRecordIcon.vue'
 import NoteSheet from './NoteSheet.vue'
-const props = defineProps<{ show: boolean; kind: string }>()
-const emit = defineEmits<{ 'update:show': [value: boolean]; insert: [text: string, tag: string] }>()
-const quantity = ref(''), remark = ref('')
-const unit = computed(() => props.kind === '喂奶' ? '毫升' : props.kind === '睡眠' ? '分钟' : '')
+import type { RecordTemplate } from './recordTemplates'
+
+const props = defineProps<{ show: boolean; template: RecordTemplate }>()
+const emit = defineEmits<{ 'update:show': [value: boolean]; insert: [text: string, tag: RecordTemplate['kind']] }>()
+const quantity = ref('')
+const remark = ref('')
+const amount = computed(() => {
+  const value = quantity.value.trim()
+  return props.template.quantity && value ? value + props.template.quantity.unit : ''
+})
+const canInsert = computed(() => Boolean(amount.value || remark.value.trim()))
+
+function clearFields() {
+  quantity.value = ''
+  remark.value = ''
+}
+
+watch(() => props.template.kind, clearFields)
+
 function insert() {
-  const parts = [props.kind + '：', quantity.value.trim() + (quantity.value.trim() ? unit.value : ''), remark.value.trim()].filter(Boolean)
-  if (parts.length === 1) return
-  emit('insert', parts.join(' '), props.kind)
+  if (!canInsert.value) return
+  const kind = props.template.kind
+  const parts = [kind + '：', amount.value, remark.value.trim()].filter(Boolean)
+  emit('insert', parts.join(' '), kind)
   emit('update:show', false)
-  quantity.value = ''; remark.value = ''
+  clearFields()
 }
 </script>
+
 <template>
-  <NoteSheet :show="show" :title="kind + '记录'" @update:show="emit('update:show', $event)">
-    <view class="template">
-      <text class="template__hint">填好后插入正文，可继续补充文字和图片。</text>
-      <view v-if="unit" class="template__field">
-        <text>{{ kind === '睡眠' ? '睡眠时长' : '奶量' }}</text>
-        <input v-model="quantity" type="digit" maxlength="8" :aria-label="kind === '睡眠' ? '睡眠分钟数' : '奶量毫升数'" placeholder="填写数量" />
-        <text>{{ unit }}</text>
+  <NoteSheet :show="show" :title="template.kind + '记录'" @update:show="emit('update:show', $event)">
+    <template #title-icon>
+      <view class="record-template__title-icon">
+        <NoteRecordIcon :name="template.icon" />
       </view>
-      <view class="template__field template__field--stack">
-        <text>{{ kind === '用药' ? '药名、剂量与备注' : kind === '排便' ? '性状与备注' : kind === '辅食' ? '食物与食量' : '备注' }}</text>
-        <textarea v-model="remark" maxlength="300" auto-height :aria-label="kind + '备注'" placeholder="补充这次记录…" />
+    </template>
+
+    <view class="record-template">
+      <text class="record-template__hint">填好后插入正文，可继续补充文字和图片。</text>
+      <view v-if="template.quantity" class="record-template__field">
+        <text>{{ template.quantity.label }}</text>
+        <input
+          v-model="quantity"
+          type="digit"
+          maxlength="8"
+          :aria-label="`${template.quantity.label}（${template.quantity.unit}）`"
+          placeholder="填写数量"
+        />
+        <text class="record-template__unit">{{ template.quantity.unit }}</text>
       </view>
-      <button class="note-btn note-btn--primary" :disabled="!quantity.trim() && !remark.trim()" @tap="insert">插入记录</button>
+      <view class="record-template__field record-template__field--notes">
+        <text>{{ template.remarkLabel }}</text>
+        <textarea v-model="remark" maxlength="300" auto-height :aria-label="template.remarkLabel" placeholder="补充这次记录…" />
+      </view>
+      <button
+        class="note-btn note-btn--primary record-template__insert"
+        role="button"
+        :tabindex="canInsert ? 0 : -1"
+        :aria-disabled="!canInsert"
+        :disabled="!canInsert"
+        @tap="insert"
+        @keydown.enter.prevent="insert"
+        @keydown.space.prevent="insert"
+      >
+        插入记录
+      </button>
     </view>
   </NoteSheet>
 </template>
+
 <style scoped>
-.template { display: grid; gap: 16px; padding: 8px 20px 24px; }
-.template__hint { color: var(--note-text-2); font-size: var(--note-font-footnote); line-height: 1.5; }
-.template__field { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: 14px; background: var(--note-fill-2); color: var(--note-text); font-size: var(--note-font-body); }
-.template__field input { flex: 1; min-width: 0; min-height: 44px; text-align: right; font-size: var(--note-font-body); }
-.template__field--stack { align-items: stretch; flex-direction: column; }
-.template__field textarea { width: 100%; min-height: 72px; font-size: var(--note-font-body); }
+.record-template {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--note-space-md);
+  padding-block: var(--note-space-xs) var(--note-space-xl);
+}
+
+.record-template__title-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--note-radius-sm);
+  background: var(--note-accent-soft);
+  color: var(--note-accent-text);
+}
+
+.record-template__hint {
+  color: var(--note-text-2);
+  font-size: var(--note-font-footnote);
+  line-height: 1.5;
+}
+
+.record-template__field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: var(--note-radius-lg);
+  background: var(--note-fill-2);
+  color: var(--note-text);
+  font-size: var(--note-font-body);
+}
+
+.record-template__field input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  font-size: inherit;
+  text-align: right;
+}
+
+.record-template__unit {
+  color: var(--note-text-2);
+}
+
+.record-template__field--notes {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding-block: 12px;
+}
+
+.record-template__field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 64px;
+  font-size: inherit;
+}
+
+.record-template__insert {
+  margin-top: var(--note-space-xs);
+}
 </style>

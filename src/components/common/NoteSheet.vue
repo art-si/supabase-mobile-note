@@ -281,8 +281,19 @@ function onTouchCancel() {
       </view>
 
       <view class="note-sheet__head">
-        <text class="note-sheet__title">{{ title }}</text>
-        <button class="note-sheet__close" aria-label="关闭面板" @tap="requestClose">
+        <view class="note-sheet__heading">
+          <slot name="title-icon" />
+          <text class="note-sheet__title">{{ title }}</text>
+        </view>
+        <button
+          class="note-sheet__close"
+          role="button"
+          tabindex="0"
+          aria-label="关闭面板"
+          @tap="requestClose"
+          @keydown.enter.prevent="requestClose"
+          @keydown.space.prevent="requestClose"
+        >
           <NoteIcon name="close" size="30rpx" />
         </button>
       </view>
@@ -353,16 +364,16 @@ function onTouchCancel() {
   flex: none;
   align-items: center;
   justify-content: center;
-  height: 44rpx;
-  padding-top: 12rpx;
+  height: 20px;
+  padding-top: var(--note-space-xs);
   touch-action: none;
   cursor: grab;
 }
 
 .note-sheet__grip-bar {
-  width: 72rpx;
-  height: 8rpx;
-  border-radius: 4rpx;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
   background: var(--note-separator-strong);
 }
 
@@ -371,8 +382,15 @@ function onTouchCancel() {
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
-  padding: 8rpx 24rpx 12rpx 32rpx;
+  gap: var(--note-space-sm);
+  padding: var(--note-space-xs) var(--note-content-inset);
+}
+
+.note-sheet__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .note-sheet__title {
@@ -392,10 +410,8 @@ function onTouchCancel() {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 64rpx;
-  height: 64rpx;
-  min-width: 44px;
-  min-height: 44px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -414,8 +430,10 @@ function onTouchCancel() {
 }
 
 .note-sheet__body {
+  box-sizing: border-box;
   flex: 1 1 auto;
   min-height: 0;
+  padding-inline: var(--note-content-inset);
   overflow: hidden;
   max-height: 68vh;
   max-height: 68dvh;
@@ -438,7 +456,7 @@ function onTouchCancel() {
   position: relative;
   z-index: 1;
   background: var(--note-surface);
-  padding: 24rpx 32rpx 24rpx;
+  padding: var(--note-space-md) var(--note-content-inset);
   border-top: 1rpx solid var(--note-separator);
 }
 

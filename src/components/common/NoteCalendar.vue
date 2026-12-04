@@ -188,8 +188,7 @@ function changeTime(event: { detail: { value: number[] } }) {
 <style scoped lang="scss">
 .cal__time {
   border-top: 1rpx solid var(--note-separator);
-  margin: 0 24rpx;
-  padding-top: 12rpx;
+  padding-top: var(--note-space-sm);
 }
 .cal__time-label {
   color: var(--note-text-2);
@@ -215,7 +214,7 @@ function changeTime(event: { detail: { value: number[] } }) {
   font-variant-numeric: tabular-nums;
 }
 .cal {
-  padding: 0 24rpx 20rpx;
+  padding-bottom: var(--note-space-md);
 }
 
 .cal__head {
@@ -266,9 +265,15 @@ function changeTime(event: { detail: { value: number[] } }) {
   background: var(--note-fill);
 }
 
+.cal__week,
+.cal__grid {
+  /* Give seven date targets 44px each where the sheet is wide enough. */
+  margin-inline: clamp(calc(-1 * var(--note-content-inset)), calc((100% - 308px) / 2), 0px);
+}
+
 .cal__week {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   padding: 14rpx 0 10rpx;
   border-top: 1rpx solid var(--note-separator);
 }
@@ -283,7 +288,7 @@ function changeTime(event: { detail: { value: number[] } }) {
 
 .cal__grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   transition: opacity var(--note-duration) var(--note-ease);
 }
 

@@ -115,13 +115,13 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped lang="scss">
-.note-camera { padding: 0 32rpx 12rpx; }
+.note-camera { padding-bottom: var(--note-space-md); }
 .note-camera__preview {
   display: grid;
   place-items: center;
   height: min(44vh, 440px);
   overflow: hidden;
-  border-radius: var(--note-radius-md);
+  border-radius: var(--note-radius-lg);
   background: #000;
 }
 .note-camera__preview :deep(video), .note-camera__preview image { width: 100%; height: 100%; object-fit: contain; }

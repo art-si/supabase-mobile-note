@@ -50,7 +50,16 @@ function onPick(emoji: string) {
           </button>
         </view>
       </scroll-view>
-      <button class="emoji-panel__close" aria-label="收起表情面板" @mousedown.prevent @tap="emit('close')">
+      <button
+        class="emoji-panel__close"
+        role="button"
+        tabindex="0"
+        aria-label="收起表情面板"
+        @mousedown.prevent
+        @tap="emit('close')"
+        @keydown.enter.prevent="emit('close')"
+        @keydown.space.prevent="emit('close')"
+      >
         <NoteIcon name="close" size="32rpx" />
       </button>
     </view>
@@ -78,7 +87,7 @@ function onPick(emoji: string) {
   height: min(620rpx, 54dvh);
   overflow: hidden;
   overscroll-behavior: contain;
-  border-radius: var(--note-radius-lg) var(--note-radius-lg) 0 0;
+  border-radius: var(--note-radius-xl) var(--note-radius-xl) 0 0;
   background: var(--note-surface);
   box-shadow: var(--note-shadow-floating);
 }
@@ -88,7 +97,7 @@ function onPick(emoji: string) {
   flex: none;
   align-items: center;
   gap: 8rpx;
-  padding: 16rpx 12rpx 12rpx 16rpx;
+  padding: var(--note-space-sm) var(--note-content-inset);
   border-bottom: 1rpx solid var(--note-separator);
 }
 
@@ -140,16 +149,14 @@ function onPick(emoji: string) {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 60rpx;
-  height: 60rpx;
-  min-width: 44px;
-  min-height: 44px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
   color: var(--note-text-2);
-  background: transparent;
+  background: var(--note-fill);
 }
 
 .emoji-panel__body {
@@ -161,8 +168,8 @@ function onPick(emoji: string) {
 
 .emoji-panel__grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  padding: 12rpx 8rpx;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  padding: var(--note-space-sm) var(--note-content-inset);
 }
 
 .emoji-cell {

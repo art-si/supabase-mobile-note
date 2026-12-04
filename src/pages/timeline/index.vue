@@ -621,7 +621,7 @@ function previewNoteImage(note: Note, index: number) {
 .tl-ai-link::after { border: 0; }
 .tl-ai-link:active { opacity: .6; }
 .tl-ai-link--search { flex: 0 0 100%; justify-content: flex-start; padding: 0; }
-.tl-calendar-tools { margin: 0 16px 8px; border-top: 1rpx solid var(--note-separator); }
+.tl-calendar-tools { margin-bottom: var(--note-space-sm); border-top: 1rpx solid var(--note-separator); }
 .tl-calendar-tool { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; margin: 0; border: 0; background: transparent; color: var(--note-accent-text); text-align: left; line-height: 1.4; }
 .tl-calendar-tool::after { border: 0; }
 .tl-calendar-tool:active { background: var(--note-fill-2); }
@@ -631,7 +631,7 @@ function previewNoteImage(note: Note, index: number) {
   --tl-header-h: calc(44px + var(--note-inset-top));
   --tl-nav-h: var(--tl-header-h);
   --tl-rail-x: 48rpx;
-  --tl-gutter: max(32rpx, 16px);
+  --tl-gutter: var(--note-content-inset);
 
   padding-bottom: calc(var(--note-tabbar-height) + var(--note-inset-bottom) + 40rpx);
   background: var(--note-surface);
@@ -819,7 +819,7 @@ function previewNoteImage(note: Note, index: number) {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 20rpx;
+  border-radius: var(--note-radius-md);
   background: var(--note-fill-2);
   box-shadow: none;
   transition:
@@ -1062,8 +1062,8 @@ function previewNoteImage(note: Note, index: number) {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12rpx;
-  margin-top: 16rpx;
+  gap: var(--note-space-sm);
+  margin-top: var(--note-space-md);
 }
 
 .tl-media--single {
@@ -1076,7 +1076,7 @@ function previewNoteImage(note: Note, index: number) {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--note-radius-sm);
+  border-radius: var(--note-radius-md);
   overflow: hidden;
   background: transparent;
 }
@@ -1100,7 +1100,7 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-footer {
-  padding: 16rpx 32rpx 40rpx;
+  padding: var(--note-space-sm) var(--tl-gutter) var(--note-content-inset);
   text-align: center;
   color: var(--note-text-3);
   font-size: var(--note-font-caption);

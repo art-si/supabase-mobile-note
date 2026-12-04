@@ -33,7 +33,7 @@ $palettes: (
   --note-accent-soft: #{$soft};
   --note-accent-contrast: #ffffff;
   --note-accent-finish: linear-gradient(155deg, #{$accent}, #{color.mix($deep, $accent, 18%)});
-  --note-shadow-accent: 0 8rpx 24rpx rgba(#{$rgb}, 0.32);
+  --note-shadow-accent: 0 2px 6px rgba(#{$rgb}, 0.14);
   --wot-feedback-accent: rgba(#{$rgb}, 0.08);
 }
 

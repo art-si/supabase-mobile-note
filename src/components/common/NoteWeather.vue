@@ -71,7 +71,7 @@ async function search() {
 
 .weather-result::after { border: 0; }
 .weather-panel {
-  padding: 4rpx 32rpx 12rpx;
+  padding-block: var(--note-space-xs) var(--note-space-md);
 }
 .weather-current, .weather-result {
   display: flex;

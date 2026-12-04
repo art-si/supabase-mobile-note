@@ -36,9 +36,9 @@ async function discard(revision: string) {
   </NoteSheet>
 </template>
 <style scoped>
-.sync { display: grid; gap: 16px; padding: 8px 20px 24px; }
+.sync { display: grid; gap: var(--note-space-lg); padding-block: var(--note-space-sm) var(--note-space-xl); }
 .sync__title { font-size: var(--note-font-body); font-weight: 600; color: var(--note-text); }
 .sync__hint,.sync__error { color: var(--note-text-2); font-size: var(--note-font-footnote); line-height: 1.5; }
 .sync__error { color: var(--note-danger); }
-.sync__entry { display: grid; gap: 8px; padding: 16px; background: var(--note-fill-2); border-radius: 14px; color: var(--note-text); font-size: var(--note-font-body); line-height: 1.5; overflow-wrap: anywhere; }
+.sync__entry { display: grid; gap: 8px; padding: 16px; background: var(--note-fill-2); border-radius: var(--note-radius-lg); color: var(--note-text); font-size: var(--note-font-body); line-height: 1.5; overflow-wrap: anywhere; }
 </style>

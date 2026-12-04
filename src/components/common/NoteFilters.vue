@@ -54,16 +54,16 @@ async function apply(reset = false) {
   <NoteCalendar v-model:show="calendarOpen" :selected-day="dateField === 'from' ? from : to" :title="dateField === 'from' ? '开始日期' : '结束日期'" :show-counts="false" @select="selectDate" />
 </template>
 <style scoped>
-.filters { display: grid; gap: 16px; padding: 8px 20px 24px; color: var(--note-text); }
+.filters { display: grid; gap: var(--note-space-lg); padding-block: var(--note-space-sm) var(--note-space-xl); color: var(--note-text); }
 .filters__label { font-size: var(--note-font-footnote); color: var(--note-text-2); }
 .filters__dates { display: flex; gap: 12px; align-items: center; }
-.filters__dates button { flex: 1; min-width: 0; gap: 8px; margin: 0; padding: 0 8px; border: 0; color: var(--note-text); line-height: 1.4; display: flex; justify-content: center; align-items: center; min-height: 48px; border-radius: 12px; background: var(--note-fill-2); font-size: var(--note-font-body); }
+.filters__dates button { flex: 1; min-width: 0; gap: 8px; margin: 0; padding: 0 8px; border: 0; color: var(--note-text); line-height: 1.4; display: flex; justify-content: center; align-items: center; min-height: 48px; border-radius: var(--note-radius-md); background: var(--note-fill-2); font-size: var(--note-font-body); }
 .filters__dates button::after { border: 0; }
-.filters__input { min-height: 48px; background: var(--note-fill-2); border-radius: 12px; padding: 0 12px; font-size: var(--note-font-body); }
+.filters__input { min-height: 48px; background: var(--note-fill-2); border-radius: var(--note-radius-md); padding: 0 12px; font-size: var(--note-font-body); }
 .filters__tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.filters__tags button { margin: 0; padding: 0 12px; min-height: 44px; display: flex; align-items: center; border: 0; border-radius: 12px; color: var(--note-accent-text); background: var(--note-accent-soft); font-size: var(--note-font-footnote); line-height: 1.4; }
+.filters__tags button { margin: 0; padding: 0 12px; min-height: 44px; display: flex; align-items: center; max-width: 100%; border: 0; border-radius: var(--note-radius-md); color: var(--note-text-2); background: var(--note-fill-2); white-space: normal; overflow-wrap: anywhere; font-size: var(--note-font-footnote); line-height: 1.4; }
 .filters__tags button::after { border: 0; }
-.filters__tags button[aria-pressed="true"] { background: var(--note-accent); color: var(--note-accent-contrast); }
+.filters__tags button[aria-pressed="true"] { background: var(--note-accent-soft); color: var(--note-accent-text); }
 .filters__actions { display: flex; gap: 12px; }
 .filters__actions button { flex: 1; }
 </style>

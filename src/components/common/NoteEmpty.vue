@@ -27,7 +27,7 @@ const emit = defineEmits<{ action: [] }>()
     <text v-if="description" class="note-empty__desc wxml2canvas-item" :data-text="description">{{ description }}</text>
     <button
       v-if="actionText"
-      class="note-btn note-btn--secondary note-empty__action wxml2canvas-item" :data-text="actionText"
+      class="note-btn note-btn--primary note-empty__action wxml2canvas-item" :data-text="actionText"
       role="button"
       tabindex="0"
       @tap="emit('action')"

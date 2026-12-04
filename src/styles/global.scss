@@ -33,12 +33,13 @@ page,
   --note-track-large: -0.02em;
   --note-track-title: -0.01em;
   --note-track-caption: 0.01em;
-  --note-space-xs: 8rpx;
-  --note-space-sm: 16rpx;
-  --note-space-md: 24rpx;
-  --note-space-lg: 32rpx;
-  --note-space-xl: 48rpx;
-  --note-space-2xl: 64rpx;
+  --note-space-xs: 4px;
+  --note-space-sm: 8px;
+  --note-space-md: 12px;
+  --note-space-lg: 16px;
+  --note-space-xl: 24px;
+  --note-space-2xl: 32px;
+  --note-content-inset: 20px;
   --note-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --note-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --note-ease-exit: cubic-bezier(0.4, 0, 1, 1);
@@ -48,10 +49,10 @@ page,
   --note-duration-sheet: 420ms;
   --note-blur: 20px;
   --note-blur-thick: 30px;
-  --note-radius-sm: 12rpx;
-  --note-radius-md: 20rpx;
-  --note-radius-lg: 28rpx;
-  --note-radius-xl: 40rpx;
+  --note-radius-sm: 8px;
+  --note-radius-md: 12px;
+  --note-radius-lg: 16px;
+  --note-radius-xl: 24px;
   --note-control-height: max(88rpx, 44px);
   --note-nav-height: calc(44px + var(--note-inset-top));
   --note-tabbar-height: max(112rpx, 60px);
@@ -136,7 +137,7 @@ textarea:focus-visible {
   display: flex; align-items: center; justify-content: center;
   flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px;
   margin: 0; padding: 0; border: 0; border-radius: 50%; line-height: 1;
-  color: var(--note-accent-text); background: transparent;
+  color: var(--note-text-2); background: transparent;
   transition: background-color var(--note-duration-fast) var(--note-ease), transform var(--note-duration-fast) var(--note-ease);
 }
 .note-toolbar-action::after { border: 0; }
@@ -188,11 +189,15 @@ button[disabled]:not([type]):not(.wd-button) {
   box-shadow: var(--note-shadow-accent);
 }
 
-.note-btn--secondary,
-.note-btn--secondary.button-hover:not([disabled]) {
+.note-btn--secondary {
   --note-disabled-fill: var(--note-fill-2);
-  color: var(--note-accent-text);
-  background: var(--note-accent-soft);
+  color: var(--note-text-2);
+  background: var(--note-fill-2);
+}
+
+.note-btn--secondary.button-hover:not([disabled]),
+.note-btn--secondary:active:not([disabled]) {
+  background: var(--note-fill);
 }
 
 .note-btn--danger,
@@ -218,12 +223,12 @@ button[disabled]:not([type]):not(.wd-button) {
 .note-field {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: var(--note-space-sm);
   height: var(--note-control-height);
   min-height: var(--note-control-height);
-  padding: 0 24rpx;
+  padding: 0 var(--note-space-md);
   border-radius: var(--note-radius-md);
-  background: var(--note-fill);
+  background: var(--note-fill-2);
   transition: box-shadow var(--note-duration) var(--note-ease);
 }
 

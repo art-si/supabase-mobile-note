@@ -11,7 +11,16 @@ const emit = defineEmits<{ remove: [] }>()
       <text class="note-tag__hash wxml2canvas-item" data-text="#" aria-hidden="true">#</text>
       <text class="note-tag__label wxml2canvas-item" :data-text="label">{{ label }}</text>
     </view>
-    <button v-if="removable" class="note-tag__remove" :aria-label="`移除标签 ${label}`" @tap="emit('remove')">
+    <button
+      v-if="removable"
+      class="note-tag__remove"
+      role="button"
+      tabindex="0"
+      :aria-label="`移除标签 ${label}`"
+      @tap="emit('remove')"
+      @keydown.enter.prevent="emit('remove')"
+      @keydown.space.prevent="emit('remove')"
+    >
       <NoteIcon name="close" size="24rpx" />
     </button>
   </view>
@@ -26,16 +35,19 @@ const emit = defineEmits<{ remove: [] }>()
   min-width: 0;
   min-height: 28px;
   padding: 4px 10px;
-  border: 1rpx solid rgba(var(--note-accent-rgb), 0.12);
-  border-radius: 12px;
-  color: var(--note-accent-text);
-  background: var(--note-accent-soft);
+  border: 1rpx solid var(--note-separator);
+  border-radius: var(--note-radius-md);
+  color: var(--note-text-2);
+  background: var(--note-fill-2);
   font-size: var(--note-font-footnote);
   line-height: 1.3;
 }
 .note-tag--removable {
   min-height: 44px;
-  padding: 0 0 0 12px;
+  padding: 0 0 0 var(--note-space-md);
+  border-color: rgba(var(--note-accent-rgb), 0.12);
+  color: var(--note-accent-text);
+  background: var(--note-accent-soft);
   font-size: var(--note-font-subhead);
 }
 .note-tag__content {
@@ -56,7 +68,7 @@ const emit = defineEmits<{ remove: [] }>()
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 0 12px 12px 0;
+  border-radius: 0 var(--note-radius-md) var(--note-radius-md) 0;
   background: transparent;
   color: var(--note-accent-text);
   transition: background-color var(--note-duration-fast) var(--note-ease);

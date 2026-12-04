@@ -26,22 +26,35 @@ function select(value: string) {
   <NoteSheet :show="show" :title="title" @update:show="emit('update:show', $event)">
     <view class="note-action-sheet">
       <text v-if="description" class="note-action-sheet__description">{{ description }}</text>
-      <button
-        v-for="item in items"
-        :key="item.value"
-        class="note-action-sheet__row"
-        :class="{ 'note-action-sheet__row--danger': item.danger }"
-        @tap="select(item.value)"
-      >
-        <view class="note-action-sheet__icon"><NoteIcon :name="item.icon" :size="20" /></view>
-        <text class="note-action-sheet__label">{{ item.label }}</text>
-        <view class="note-action-sheet__chevron">
-          <NoteIcon name="chevron-right" :size="14" />
-        </view>
-      </button>
+      <view class="note-action-sheet__items">
+        <button
+          v-for="item in items"
+          :key="item.value"
+          class="note-action-sheet__row"
+          :class="{ 'note-action-sheet__row--danger': item.danger }"
+          role="button"
+          tabindex="0"
+          @tap="select(item.value)"
+          @keydown.enter.prevent="select(item.value)"
+          @keydown.space.prevent="select(item.value)"
+        >
+          <view class="note-action-sheet__icon"><NoteIcon :name="item.icon" :size="20" /></view>
+          <text class="note-action-sheet__label">{{ item.label }}</text>
+          <view class="note-action-sheet__chevron">
+            <NoteIcon name="chevron-right" :size="14" />
+          </view>
+        </button>
+      </view>
     </view>
     <template #footer>
-      <button class="note-btn note-btn--secondary note-action-sheet__cancel" @tap="emit('update:show', false)">
+      <button
+        class="note-btn note-btn--secondary note-action-sheet__cancel"
+        role="button"
+        tabindex="0"
+        @tap="emit('update:show', false)"
+        @keydown.enter.prevent="emit('update:show', false)"
+        @keydown.space.prevent="emit('update:show', false)"
+      >
         {{ cancelText }}
       </button>
     </template>
@@ -51,12 +64,17 @@ function select(value: string) {
 <style scoped lang="scss">
 .note-action-sheet {
   display: grid;
-  gap: 10rpx;
-  padding: 8rpx 32rpx 20rpx;
+  gap: var(--note-space-md);
+  padding-bottom: var(--note-space-md);
+}
+
+.note-action-sheet__items {
+  overflow: hidden;
+  border-radius: var(--note-radius-lg);
+  background: var(--note-surface-2);
 }
 
 .note-action-sheet__description {
-  padding: 0 0 12rpx;
   color: var(--note-text-2);
   font-size: var(--note-font-footnote);
   line-height: 1.5;
@@ -64,17 +82,18 @@ function select(value: string) {
 
 .note-action-sheet__row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  box-sizing: border-box;
+  grid-template-columns: 28px minmax(0, 1fr) 16px;
   align-items: center;
-  gap: 12px;
+  gap: var(--note-space-sm);
   width: 100%;
-  min-height: 60px;
+  min-height: 56px;
   margin: 0;
-  padding: 16rpx 20rpx;
-  border: 1rpx solid var(--note-separator);
-  border-radius: var(--note-radius-md);
+  padding: var(--note-space-sm) var(--note-space-md);
+  border: 0;
+  border-radius: 0;
   color: var(--note-text);
-  background: var(--note-surface-2);
+  background: transparent;
   text-align: left;
   line-height: 1.4;
   transition: background-color var(--note-duration-fast) var(--note-ease);
@@ -85,7 +104,16 @@ function select(value: string) {
   border: 0;
 }
 
-.note-action-sheet__row:active {
+.note-action-sheet__row + .note-action-sheet__row {
+  border-top: 1px solid var(--note-separator);
+}
+
+.note-action-sheet__row:focus-visible {
+  outline-offset: -3px;
+}
+
+.note-action-sheet__row:active,
+.note-action-sheet__row.button-hover {
   background: var(--note-fill);
 }
 
@@ -103,9 +131,8 @@ function select(value: string) {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--note-radius-sm);
+  width: 28px;
+  height: 28px;
   color: var(--note-accent-text);
 }
 
@@ -120,7 +147,6 @@ function select(value: string) {
 .note-action-sheet__row--danger {
   color: var(--note-danger);
   background: var(--note-danger-soft);
-  border-color: var(--note-danger-soft);
 }
 
 .note-action-sheet__row--danger .note-action-sheet__icon,

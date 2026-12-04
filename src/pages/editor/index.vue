@@ -3,6 +3,8 @@ import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
 import { onBackPress, onLoad, onUnload } from '@dcloudio/uni-app'
 import { removeLocalNoteImages, saveLocalNoteImage } from '@/api/localNoteImages'
 import NoteRecordTemplate from '@/components/common/NoteRecordTemplate.vue'
+import NoteRecordIcon from '@/components/common/NoteRecordIcon.vue'
+import { recordTemplates, type RecordTemplate } from '@/components/common/recordTemplates'
 import NoteIcon from '@/components/common/NoteIcon.vue'
 import NoteTag from '@/components/common/NoteTag.vue'
 import NoteNavBar from '@/components/common/NoteNavBar.vue'
@@ -78,18 +80,31 @@ const cameraOpen = ref(false)
 const dateTimeOpen = ref(false)
 const quickOpen = ref(false)
 const templateOpen = ref(false)
-const templateKind = ref('喂奶')
-function openTemplate(phrase: string) {
-  const kind = phrase.replace(/[:：]$/, '')
-  if (!['喂奶', '睡眠', '排便', '辅食', '用药'].includes(kind)) { insertPhrase(phrase); return }
-  templateKind.value = kind; templateOpen.value = true; hideKeyboard()
+const activeTemplate = ref<RecordTemplate>(recordTemplates[0])
+
+function openQuickStart(phrase: string, template?: RecordTemplate) {
+  if (!editorCtx.value) return
+  if (!template) {
+    insertPhrase(phrase)
+    return
+  }
+  activeTemplate.value = template
+  hideKeyboard()
+  templateOpen.value = true
 }
-function insertTemplate(text: string, tag: string) {
+
+function insertTemplate(text: string, tag: RecordTemplate['kind']) {
   editorCtx.value?.insertText({ text })
   if (!tags.value.includes(tag) && tags.value.length < MAX_TAGS) tags.value.push(tag)
 }
 const phraseInput = ref('')
 const quickPhrases = ref(readQuickPhrases())
+const quickStarts = computed(() =>
+  [...new Set([...quickPhrases.value, '用药'])].map(phrase => {
+    const kind = phrase.replace(/[:：]$/, '')
+    return { phrase, template: recordTemplates.find(template => template.kind === kind) }
+  })
+)
 const draftReady = ref(false)
 const draftStatus = ref('')
 const draftRestored = ref(false)
@@ -124,6 +139,7 @@ let allowExit = false
 let disposed = false
 
 const isEdit = computed(() => Boolean(noteId.value))
+const showQuickStarts = computed(() => !isEdit.value && !plainText.value.trim())
 const suggestedTags = computed(() => {
   const selected = new Set(tags.value.map((tag) => tag.toLocaleLowerCase()))
   const counts = new Map<string, { label: string; count: number }>()
@@ -362,7 +378,7 @@ function readQuickPhrases(): string[] {
   } catch (error) {
     console.warn('[editor] phrase read failed', error)
   }
-  return ['喂奶：', '辅食：', '排便：', '睡眠：']
+  return recordTemplates.filter(template => template.kind !== '用药').map(template => template.kind + '：')
 }
 
 function persistQuickPhrases() {
@@ -760,48 +776,86 @@ function keepDraftAndExit() {
           <editor
             id="note-editor"
             class="editor-richtext"
+            :class="{ 'editor-richtext--empty': showQuickStarts }"
             placeholder="记录此刻的想法…"
             :read-only="saving || deleting"
             @ready="onEditorReady"
             @input="onEditorInput"
             @statuschange="onStatusChange"
           />
-          <view v-if="!plainText.trim() && !isEdit" class="editor-quick-start" aria-label="快速开始记录">
-            <button v-for="phrase in quickPhrases" :key="phrase" :disabled="!editorCtx" @mousedown.prevent @tap="openTemplate(phrase)">{{ phrase }}</button>
-            <button :disabled="!editorCtx" @mousedown.prevent @tap="openTemplate('用药')">用药</button>
+          <view v-if="showQuickStarts" class="editor-quick-start" role="group" aria-label="快速开始记录">
+            <button
+              v-for="{ phrase, template } in quickStarts"
+              :key="phrase"
+              class="editor-quick-start__button"
+              :class="{ 'editor-quick-start__button--template': template }"
+              role="button"
+              :tabindex="editorCtx ? 0 : -1"
+              :aria-haspopup="template ? 'dialog' : undefined"
+              :aria-disabled="!editorCtx"
+              :disabled="!editorCtx"
+              @mousedown.prevent
+              @tap="openQuickStart(phrase, template)"
+              @keydown.enter.prevent="openQuickStart(phrase, template)"
+              @keydown.space.prevent="openQuickStart(phrase, template)"
+            >
+              <NoteRecordIcon v-if="template" :name="template.icon" />
+              <text class="editor-quick-start__label">{{ template?.kind ?? phrase }}</text>
+            </button>
           </view>
           <view class="editor-input-actions">
             <text v-if="draftStatus" class="editor-draft-status" role="status">{{ draftStatus }}</text>
             <text class="editor-count" :class="{ 'editor-count--limit': overLimit }">{{ textLength }} / {{ MAX_LENGTH }}</text>
           </view>
 
-          <view v-if="attachments.length" class="editor-media">
-            <view v-for="item in attachments" :key="item.key" class="editor-media__item">
-              <button
-                class="editor-media__preview"
-                :aria-label="item.status === 'error' ? '重试上传' : '预览图片'"
-                @tap="previewAttachment(item)"
-              >
-                <image class="editor-media__img" :src="attachmentUrl(item)" mode="aspectFit" alt="待保存的笔记图片" />
-                <view v-if="item.status === 'uploading'" class="editor-media__mask">
-                  <text>{{ item.progress }}%</text>
-                </view>
-                <view v-else-if="item.status === 'error'" class="editor-media__mask editor-media__mask--error">
-                  <NoteIcon name="refresh" size="36rpx" />
-                  <text>重试</text>
-                </view>
-              </button>
-              <button class="editor-media__remove" aria-label="移除图片" @tap="removeAttachment(item)">
-                <NoteIcon name="close" size="24rpx" />
-              </button>
+          <view v-if="attachments.length" class="editor-media" role="group" aria-label="图片附件">
+            <view class="editor-media__grid">
+              <view v-for="item in attachments" :key="item.key" class="editor-media__item">
+                <button
+                  class="editor-media__preview"
+                  role="button"
+                  :tabindex="item.status === 'uploading' ? -1 : 0"
+                  :aria-disabled="item.status === 'uploading'"
+                  :aria-label="item.status === 'error' ? '重试上传' : '预览图片'"
+                  @tap="previewAttachment(item)"
+                  @keydown.enter.prevent="previewAttachment(item)"
+                  @keydown.space.prevent="previewAttachment(item)"
+                >
+                  <image class="editor-media__img" :src="attachmentUrl(item)" mode="aspectFit" alt="待保存的笔记图片" />
+                  <view v-if="item.status === 'uploading'" class="editor-media__mask">
+                    <text>{{ item.progress }}%</text>
+                  </view>
+                  <view v-else-if="item.status === 'error'" class="editor-media__mask editor-media__mask--error">
+                    <NoteIcon name="refresh" size="36rpx" />
+                    <text>重试</text>
+                  </view>
+                </button>
+                <button
+                  class="editor-media__remove"
+                  role="button"
+                  tabindex="0"
+                  aria-label="移除图片"
+                  @tap="removeAttachment(item)"
+                  @keydown.enter.prevent="removeAttachment(item)"
+                  @keydown.space.prevent="removeAttachment(item)"
+                >
+                  <view class="editor-media__remove-icon" aria-hidden="true">
+                    <NoteIcon name="close" :size="14" />
+                  </view>
+                </button>
+              </view>
             </view>
             <button
               v-if="attachments.length < MAX_NOTE_IMAGES"
-              class="editor-media__add"
+              class="note-btn note-btn--secondary editor-media__add"
+              role="button"
+              tabindex="0"
               aria-label="添加图片"
               @tap="addImages"
+              @keydown.enter.prevent="addImages"
+              @keydown.space.prevent="addImages"
             >
-              <NoteIcon name="image" size="44rpx" />
+              <NoteIcon name="image" :size="18" class="editor-media__add-icon" />
               <text>添加图片</text>
             </button>
           </view>
@@ -902,9 +956,7 @@ function keepDraftAndExit() {
         title="选择图片来源"
         :items="[
           { value: 'camera', label: '拍照', icon: 'camera' },
-          {
-  value: 'album', label: '从手机相册选择', icon: 'image'
-}
+          { value: 'album', label: '从手机相册选择', icon: 'image' }
         ]"
         @select="selectImageSource"
       />
@@ -930,7 +982,7 @@ function keepDraftAndExit() {
         @select="$event === 'draft' ? keepDraftAndExit() : confirmEditorAction()"
       />
 
-      <NoteRecordTemplate v-model:show="templateOpen" :kind="templateKind" @insert="insertTemplate" />
+      <NoteRecordTemplate v-model:show="templateOpen" :template="activeTemplate" @insert="insertTemplate" />
       <NoteSheet v-model:show="quickOpen" title="常用短语" label="选择或编辑常用短语">
         <view class="editor-sheet">
           <text class="editor-sheet__description">点击插入，内容可继续修改。</text>
@@ -1027,29 +1079,53 @@ function keepDraftAndExit() {
 .editor-quick-start {
   display: flex;
   flex-wrap: wrap;
-  gap: 8rpx;
+  align-items: flex-start;
+  gap: var(--note-space-sm);
   margin: 16rpx 0;
 }
-.editor-quick-start button {
+.editor-quick-start__button {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 44px;
+  max-width: 100%;
   min-height: 44px;
   margin: 0;
-  padding: 0 20rpx;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--note-radius-md);
   background: var(--note-fill-2);
   color: var(--note-text-2);
-  font-size: var(--note-font-subhead);
-  line-height: 1.4;
+  font-size: var(--note-font-footnote);
+  line-height: 1.35;
+  white-space: normal;
 }
-.editor-quick-start button::after, .editor-phrase-insert::after {
+.editor-quick-start__button--template {
+  flex: 1 0 48px;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 80px;
+  min-height: 56px;
+  padding: 6px 4px;
+  color: var(--note-accent-text);
+  font-size: var(--note-font-subhead);
+  font-weight: 500;
+}
+.editor-quick-start__label {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--note-text-2);
+  overflow-wrap: anywhere;
+}
+.editor-quick-start__button::after, .editor-phrase-insert::after {
   border: 0;
 }
-.editor-quick-start button:active {
+.editor-quick-start__button:active {
   background: var(--note-accent-soft);
-  color: var(--note-accent-text);
+}
+.editor-quick-start__button:disabled {
+  opacity: 0.55;
 }
 .editor-phrase-list {
   margin: 20rpx 0;
@@ -1094,7 +1170,7 @@ function keepDraftAndExit() {
   margin: 0;
   padding: 0 6rpx;
   border: 0;
-  color: var(--note-accent-text);
+  color: var(--note-text);
   background: transparent;
   font-size: clamp(14px, 3.9vw, 17px);
   font-weight: 600;
@@ -1103,13 +1179,13 @@ function keepDraftAndExit() {
   white-space: nowrap;
 }
 .editor-date-title__label { overflow: hidden; text-overflow: ellipsis; }
-.editor-date-title__icon { opacity: .75; transform: rotate(90deg); }
+.editor-date-title__icon { color: var(--note-accent-text); transform: rotate(90deg); }
 .editor-date-title:active { opacity: .7; }
 .editor-date-title::after {
   border: 0;
 }
 :deep(.editor-page .note-navbar__title) {
-  color: var(--note-accent-text);
+  color: var(--note-text);
   font-size: var(--note-font-title3);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1143,13 +1219,13 @@ function keepDraftAndExit() {
 }
 
 .editor-body {
-  padding: calc(var(--note-nav-height) + 12px) 32rpx 0;
+  padding: calc(var(--note-nav-height) + var(--note-space-md)) var(--note-content-inset) 0;
 }
 
 
 .editor-paper {
   margin-top: 0;
-  padding: 24rpx 8rpx 20rpx;
+  padding: var(--note-space-md) 0 var(--note-space-md);
   border-radius: 0;
   border: 0;
   background: transparent;
@@ -1164,23 +1240,31 @@ function keepDraftAndExit() {
   font-weight: 600;
 }
 
+.editor-richtext {
+  --editor-min-height: clamp(160px, 26vh, 260px);
+}
+
+.editor-richtext--empty {
+  --editor-min-height: clamp(184px, calc(26vh - 16px), 244px);
+  height: var(--editor-min-height);
+}
+
 .editor-richtext,
 .editor-richtext :deep(.ql-editor) {
   width: 100%;
-  min-height: clamp(160px, 26vh, 260px);
+  min-height: var(--editor-min-height);
   color: var(--note-text);
   font-size: var(--note-font-body);
   line-height: 1.6;
 }
 
 .editor-richtext :deep(.ql-editor) {
-  padding: 0 8px;
+  padding: 0;
   overflow-wrap: anywhere;
 }
 
 .editor-richtext :deep(.ql-editor.ql-blank::before) {
-  left: 8px;
-  right: 8px;
+  inset-inline: 0;
   color: var(--note-text-3);
   font-style: normal;
 }
@@ -1221,9 +1305,14 @@ function keepDraftAndExit() {
 
 .editor-media {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16rpx;
-  padding-top: 8rpx;
+  gap: var(--note-space-md);
+  margin-top: var(--note-space-md);
+}
+
+.editor-media__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--note-space-sm);
 }
 
 .editor-tags {
@@ -1302,44 +1391,49 @@ function keepDraftAndExit() {
 }
 
 .editor-media__remove {
+  box-sizing: border-box;
   position: absolute;
-  top: -14rpx;
-  right: -14rpx;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: var(--note-space-xs);
+  border: 0;
+  border-radius: var(--note-radius-md);
+  background: transparent;
+  color: var(--note-text);
+}
+
+.editor-media__remove-icon {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56rpx;
-  height: 56rpx;
-  min-width: 44px;
-  min-height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--note-separator);
   border-radius: 50%;
   background: var(--note-material-thick);
-  color: var(--note-text-2);
-  box-shadow: var(--note-shadow-sm);
+}
+
+.editor-media__remove:active .editor-media__remove-icon {
+  background: var(--note-surface);
 }
 
 .editor-media__add {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-  aspect-ratio: 1;
-  margin: 0;
-  padding: 0;
-  border: 2rpx dashed var(--note-separator-strong);
-  border-radius: var(--note-radius-md);
-  background: transparent;
-  color: var(--note-text-2);
-  font-size: var(--note-font-caption);
-  font-weight: 600;
+  justify-self: start;
+  min-height: 44px;
+  gap: var(--note-space-sm);
+  padding-inline: var(--note-space-md);
+  font-size: var(--note-font-subhead);
 }
 
-.editor-media__add:active {
-  background: var(--note-fill-2);
+.editor-media__add-icon {
+  color: var(--note-accent-text);
 }
 
 .editor-delete {
@@ -1449,7 +1543,7 @@ function keepDraftAndExit() {
 }
 
 .editor-sheet {
-  padding: 8rpx 32rpx 24rpx;
+  padding-block: var(--note-space-sm) var(--note-space-xl);
 }
 
 .editor-sheet__description {

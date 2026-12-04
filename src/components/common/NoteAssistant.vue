@@ -152,17 +152,17 @@ function sourceLabel(row: AssistantSource) {
       <button v-else-if="!summary" class="note-btn note-btn--primary note-ai__submit" :disabled="busy || !ready" @tap="generate">
         {{ busy ? '请稍候…' : action === 'summary' ? '生成小结' : action === 'split' ? '整理文字' : '搜索' }}
       </button>
-      <button v-else class="note-btn note-btn--secondary note-ai__submit" @tap="close(false)">完成</button>
+      <button v-else class="note-btn note-btn--primary note-ai__submit" @tap="close(false)">完成</button>
     </template>
   </NoteSheet>
 </template>
 
 <style scoped lang="scss">
-.note-ai { display: grid; gap: 12px; padding: 8px 16px 28px; }
+.note-ai { display: grid; gap: var(--note-space-md); padding-block: var(--note-space-sm) var(--note-space-xl); }
 .note-ai__label, .note-ai__highlight { color: var(--note-text); font-size: var(--note-font-subhead); font-weight: 600; line-height: 1.5; }
 .note-ai__muted, .note-ai__error, .note-ai__empty { color: var(--note-text-2); font-size: var(--note-font-footnote); line-height: 1.5; overflow-wrap: anywhere; }
 .note-ai__error { color: var(--note-danger); }
-.note-ai__entry { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--note-separator); border-radius: var(--note-radius-md); }
+.note-ai__entry { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--note-separator); border-radius: var(--note-radius-lg); }
 .note-ai__tools, .note-ai__footer { display: flex; gap: 8px; align-items: center; }
 .note-ai__footer .note-btn--primary { flex: 1; }
 .note-ai__submit { width: 100%; }
@@ -172,6 +172,6 @@ function sourceLabel(row: AssistantSource) {
 .note-ai__remove { margin-left: auto; min-width: 44px; }
 .note-ai__source { width: 100%; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: var(--note-radius-sm); background: var(--note-fill-2); }
 .note-ai__source-label { display: block; line-height: 1.6; padding: 2px 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.note-ai__input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px; border-radius: var(--note-radius-sm); background: var(--note-fill-2); color: var(--note-text); font-size: var(--note-font-subhead); line-height: 1.5; }
+.note-ai__input { width: 100%; box-sizing: border-box; min-height: 48px; padding: var(--note-space-md); border-radius: var(--note-radius-md); background: var(--note-fill-2); color: var(--note-text); font-size: var(--note-font-subhead); line-height: 1.5; }
 .note-ai__input--query { min-height: 72px; }
 </style>

@@ -184,7 +184,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   })
 }
 
-// 与 Web 管理端共用账号准入和密码校验，笔记云端授权由 get_note_cloud_access 单独检查。
+// 共用账号状态与密码校验，云端授权由 get_note_cloud_access 单独检查。
 export async function accountPasswordLogin(account: string, password: string): Promise<Session> {
   const identifier = account.trim()
   let session: Session | undefined
@@ -214,8 +214,6 @@ export async function accountPasswordLogin(account: string, password: string): P
         email_not_confirmed: '请先验证邮箱后再登录',
         captcha_failed: '账号验证未通过，请联系管理员',
         user_not_provisioned: '当前账号暂时无法登录，请联系管理员',
-        role_not_assigned: '当前账号尚未分配角色，请联系管理员',
-        role_inactive: '当前账号没有可用角色，请联系管理员',
         tenant_disabled: '所属租户已停用，请联系管理员',
         tenant_expired: '所属租户已到期，请联系管理员',
         tenant_not_started: '所属租户尚未启用，请联系管理员'

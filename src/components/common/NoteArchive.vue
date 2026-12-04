@@ -95,14 +95,14 @@ async function restore(at: string) {
     :items="[{ value: 'purge', label: '彻底删除', icon: 'trash', danger: true }]" @select="permanentlyDelete" />
 </template>
 <style scoped>
-.archive { padding: 8px 20px 24px; display: grid; gap: 16px; }
+.archive { display: grid; gap: var(--note-space-lg); padding-block: var(--note-space-sm) var(--note-space-xl); }
 .archive__hint,.archive__date { color: var(--note-text-2); font-size: var(--note-font-footnote); line-height: 1.5; }
-.archive__tabs { display: flex; background: var(--note-fill); padding: 4px; border-radius: 12px; }
+.archive__tabs { display: flex; background: var(--note-fill); padding: var(--note-space-xs); border-radius: var(--note-radius-md); }
 .archive__tabs button { flex: 1; }
-.archive button { display: flex; justify-content: center; align-items: center; min-height: 44px; border: 0; margin: 0; padding: 0 12px; color: var(--note-accent-text); background: transparent; font-size: var(--note-font-footnote); line-height: 1.4; border-radius: 10px; }
+.archive button { display: flex; justify-content: center; align-items: center; min-height: 44px; border: 0; margin: 0; padding: 0 12px; color: var(--note-accent-text); background: transparent; font-size: var(--note-font-footnote); line-height: 1.4; border-radius: var(--note-radius-sm); }
 .archive button::after { border: 0; }
 .archive__tabs button[aria-pressed="true"] { background: var(--note-surface); box-shadow: var(--note-shadow-sm); }
-.archive__item { padding: 16px; display: grid; gap: 12px; border: 1px solid transparent; background: var(--note-fill-2); border-radius: 16px; }
+.archive__item { padding: 16px; display: grid; gap: 12px; border: 1px solid transparent; background: var(--note-fill-2); border-radius: var(--note-radius-lg); }
 .archive__text { color: var(--note-text); font-size: var(--note-font-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .archive__item button { justify-self: end; background: var(--note-accent-soft); }
 .archive__manage,.archive__actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

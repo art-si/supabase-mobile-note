@@ -319,7 +319,7 @@ async function confirmMineAction() {
         </view>
         <text class="mine-data-caption">已删除记录和修改前版本保留在这台设备，可随时恢复。</text>
 
-        <text class="mine-version mine-about">时光记事 · 1.0.10</text>
+        <text class="mine-version mine-about">时光记事 · 1.0.11</text>
 
         <button v-if="storage.mode === 'cloud'" class="note-btn note-btn--danger mine-logout" @tap="logout">
           <NoteIcon name="logout" size="32rpx" />
@@ -375,7 +375,7 @@ async function confirmMineAction() {
 .mine-body {
   max-width: 760rpx;
   margin: 0 auto;
-  padding: calc(var(--note-nav-height) + 16px) 32rpx 0;
+  padding: calc(var(--note-nav-height) + var(--note-space-lg)) var(--note-content-inset) 0;
 }
 
 .mine-account {
@@ -441,7 +441,7 @@ async function confirmMineAction() {
 .mine-section {
   margin-top: 12rpx;
   padding: 4rpx 16px 16rpx;
-  border-radius: 28rpx;
+  border-radius: var(--note-radius-lg);
   box-shadow: var(--note-shadow-sm);
 }
 .mine-data-list { padding: 0 16px; }
@@ -459,13 +459,13 @@ async function confirmMineAction() {
 }
 .mine-data-row:active { background: var(--note-fill-2); }
 .mine-data-row__icon { display: flex; align-items: center; justify-content: center; flex: none;
-  width: 32px; height: 32px; border-radius: 9px; color: var(--note-accent-text); background: var(--note-accent-soft); }
+  width: 32px; height: 32px; border-radius: var(--note-radius-sm); color: var(--note-accent-text); background: var(--note-accent-soft); }
 .mine-data-row__label { grid-column: 2; min-width: 0; color: var(--note-text); font-size: var(--note-font-body); line-height: 1.4; }
 .mine-data-row__value { grid-column: 3; max-width: 8em; color: var(--note-text-2); font-size: var(--note-font-footnote); line-height: 1.4; text-align: right; overflow-wrap: anywhere; }
 .mine-data-row__accessory { grid-column: 4; justify-self: center; }
 .mine-data-row__value--alert { color: var(--note-accent-text); }
 .mine-data-caption { display: block; margin: 8px 12px 0; color: var(--note-text-2); font-size: var(--note-font-caption); line-height: 1.5; }
-.mine-backup { display: grid; gap: 12px; padding: 8px 16px 16px; color: var(--note-text-2); font-size: var(--note-font-subhead); line-height: 1.55; }
+.mine-backup { display: grid; gap: var(--note-space-md); padding-block: var(--note-space-sm) var(--note-space-lg); color: var(--note-text-2); font-size: var(--note-font-subhead); line-height: 1.55; }
 .mine-backup__error { color: var(--note-danger); }
 .mine-backup__submit { width: 100%; }
 
