@@ -4,6 +4,7 @@ import { onLaunch, onShow } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'
 import { useStorageModeStore } from '@/stores/storageMode'
 import { useDarkMode } from '@/composables/useDarkMode'
+import { requiresPrivacyConsent } from '@/utils/privacyConsent'
 // #ifdef H5
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { createNativeBackHandler } from '@/utils/nativeBack'
@@ -41,6 +42,7 @@ watch(
 // #endif
 
 function ensureSession() {
+  if (requiresPrivacyConsent()) return
   if (startupPromise) return startupPromise
 
   startupPromise = (async () => {
@@ -66,7 +68,7 @@ onLaunch(() => {
   uni.onNetworkStatusChange(result => {
     syncState.online = result.isConnected
     const auth = useAuthStore()
-    if (result.isConnected && auth.token) void syncNotes(auth.token)
+    if (result.isConnected && auth.token && !requiresPrivacyConsent()) void syncNotes(auth.token)
   })
 
   // #ifdef H5

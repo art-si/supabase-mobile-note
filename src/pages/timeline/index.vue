@@ -16,6 +16,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { CLOUD_ACCESS_DENIED, useAuthStore } from '@/stores/auth'
 import { useNotesStore } from '@/stores/notes'
 import { useStorageModeStore } from '@/stores/storageMode'
+import { privacyPolicyPath, requiresPrivacyConsent } from '@/utils/privacyConsent'
 import { useWeatherStore } from '@/stores/weather'
 import type { Note } from '@/api/types'
 import { WEEKDAY_SHORT, dayKey, formatDayKey, formatTime, todayKey } from '@/utils/format'
@@ -162,6 +163,10 @@ async function loadCounts() {
 }
 
 onLoad(async () => {
+  if (requiresPrivacyConsent()) {
+    uni.reLaunch({ url: privacyPolicyPath })
+    return
+  }
   const initialization = storage.initialize()
   if (storage.mode === 'cloud') await initialization
   const valid = await auth.ensureValidSession()
@@ -182,6 +187,7 @@ onLoad(async () => {
 })
 
 onShow(() => {
+  if (requiresPrivacyConsent()) return
   if (weather.city) void weather.refresh()
   if (!booted.value) return
   void refreshTimeline()

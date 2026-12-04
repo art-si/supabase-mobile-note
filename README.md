@@ -88,6 +88,8 @@ cd android
 
 将 `app/build/outputs/apk/release/app-release-unsigned.apk` 用应用的正式发布密钥签名，再用 Android SDK 的 `apksigner verify --verbose --print-certs` 核对证书。每次市场更新沿用同一正式签名并递增 `versionCode`。密钥和口令由发布人保管在代码库之外。
 
+应用市场使用[公开隐私政策](https://gitee.com/art-si/supabase-mobile-note/blob/codex/app-privacy-policy/PRIVACY.md)。应用内政策源文件为 `src/static/privacy-policy.html`。修改政策时同步更新公开版本和应用内版本标识。
+
 已安装同包名调试版的设备无法直接覆盖为市场版。切换前可在设置中导出本机笔记，确认备份后再迁移。本机笔记随卸载而删除。
 
 ## 数据库

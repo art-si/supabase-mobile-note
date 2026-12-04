@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onBackPress, onLoad } from '@dcloudio/uni-app'
+import { showPrivacyPolicy } from '@/utils/privacyConsent'
 import NoteSync from '@/components/common/NoteSync.vue'
 import { syncState } from '@/api/notes'
 import NoteArchive from '@/components/common/NoteArchive.vue'
@@ -319,7 +320,14 @@ async function confirmMineAction() {
         </view>
         <text class="mine-data-caption">已删除记录和修改前版本保留在这台设备，可随时恢复。</text>
 
-        <text class="mine-version mine-about">时光记事 · 1.0.11</text>
+        <view class="mine-section note-card mine-about">
+          <button class="mine-data-row" @tap="showPrivacyPolicy">
+            <view class="mine-data-row__icon"><NoteIcon name="info" :size="18" /></view>
+            <text class="mine-data-row__label">隐私政策</text>
+            <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
+          </button>
+        </view>
+        <text class="mine-version">时光记事 · 1.0.11</text>
 
         <button v-if="storage.mode === 'cloud'" class="note-btn note-btn--danger mine-logout" @tap="logout">
           <NoteIcon name="logout" size="32rpx" />

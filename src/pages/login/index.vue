@@ -8,6 +8,7 @@ import { CLOUD_ACCESS_DENIED, useAuthStore } from '@/stores/auth'
 import { useNotesStore, type LocalImportProgress } from '@/stores/notes'
 import { useStorageModeStore } from '@/stores/storageMode'
 import { getSystemInsets } from '@/utils/systemInsets'
+import { privacyPolicyPath, requiresPrivacyConsent, showPrivacyPolicy } from '@/utils/privacyConsent'
 // #ifdef H5
 import brandMarkAsset from '@/static/favicon.svg'
 // #endif
@@ -86,6 +87,10 @@ function restoreCredentials() {
 }
 
 onLoad(async () => {
+  if (requiresPrivacyConsent()) {
+    uni.reLaunch({ url: privacyPolicyPath })
+    return
+  }
   loading.value = true
   try {
     await storage.initialize()
@@ -242,6 +247,7 @@ async function submit() {
             <text class="login-import__hint">本机原始记录会保留，已完成的记录不会重复导入。</text>
           </view>
           <text v-if="error && !invalidField" class="login-error" role="alert">{{ error }}</text>
+          <button class="note-btn note-btn--plain login-privacy" @tap="showPrivacyPolicy">查看《隐私政策》</button>
           <wd-button type="primary" size="large" block class="login-submit" :aria-busy="loading" :aria-disabled="loading || closed" :disabled="closed" :loading="loading" @click="submit">{{ buttonLabel }}</wd-button>
           <button class="login-local" :disabled="loading" @tap="startLocalMode">暂不登录，使用本机</button>
           <text class="login-hint">本机笔记只保存在当前设备</text>
@@ -401,6 +407,11 @@ async function submit() {
   text-align: center;
   margin-top: 4rpx;
   line-height: 1.5;
+}
+.login-privacy {
+  margin-block: 4rpx 8rpx;
+  color: var(--note-accent-text);
+  font-size: var(--note-font-subhead);
 }
 .login-error {
   display: block;
