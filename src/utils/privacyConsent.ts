@@ -11,7 +11,7 @@ export function requiresPrivacyConsent() {
   const isAndroid = Capacitor.getPlatform() === 'android'
   // #ifdef HARMONY_SHELL
   if (typeof window !== 'undefined' && window.NoteHarmony)
-    return uni.getStorageSync(consentKey) !== policyVersion
+    return false // HarmonyOS privacy consent is handled by AppGallery privacy hosting.
   // #endif
   return isAndroid && uni.getStorageSync(consentKey) !== policyVersion
   // #endif

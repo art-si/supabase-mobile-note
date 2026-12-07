@@ -63,7 +63,7 @@ try {
     await page.screenshot({ path: `${output}/${device.name}-tags.png` })
     await page.locator('[aria-label="关闭面板"]').tap()
     await page.locator('.note-sheet__panel').waitFor({ state: 'detached' })
-    assert.equal(await page.evaluate(() => document.body.style.overflow), '', `${device.name}: sheet leaves scroll locked`)
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).overflowY), 'hidden', `${device.name}: sheet leaves scroll locked`)
     assert.deepEqual(errors, [], `${device.name}: browser runtime errors`)
     console.log(`${device.name}: layout and tag sheet passed`)
     await context.close()
@@ -96,7 +96,7 @@ try {
   await touch('touchmove', 700)
   await touch('touchend', 700)
   await page.locator('.note-sheet__panel').waitFor({ state: 'detached' })
-  assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'drag dismissal leaves scroll locked')
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).overflowY), 'hidden', 'drag dismissal leaves scroll locked')
   console.log('sheet motion: interrupted drag, touch cancellation and dismissal passed')
   await context.close()
 } finally {

@@ -43,17 +43,19 @@ const stage = ref<'login' | 'import'>('login')
 const importing = computed(() => stage.value === 'import')
 const importProgress = ref<LocalImportProgress | null>(null)
 const importFailed = ref(false)
+const showImport = computed(() => importing.value || (importFailed.value && auth.isLoggedIn))
 const buttonLabel = computed(() => {
-  if (loading.value && importing.value) return '正在导入…'
   if (checking.value) return '正在检查云端…'
   if (loading.value) return '正在登录…'
-  return importFailed.value ? '继续导入' : '登录云端'
+  return showImport.value ? '继续导入' : '登录云端'
 })
 const importPercent = computed(() => importProgress.value?.total ? importProgress.value.completed / importProgress.value.total * 100 : 0)
-const importDetail = computed(() => {
-  const progress = importProgress.value
-  if (!progress) return '正在读取本机记录…'
-  return `已保存 ${progress.completed} / ${progress.total} 条记录`
+const importStatus = computed(() => {
+  if (importFailed.value && !loading.value) return '导入已暂停'
+  if (!importProgress.value) return '正在读取本机记录…'
+  if (importProgress.value.phase === 'checking') return '正在核对云端记录…'
+  if (importProgress.value.phase === 'complete') return '导入完成'
+  return '正在导入…'
 })
 watch([account, password], () => { if (invalidField.value) { invalidField.value = ''; error.value = '' } })
 
@@ -202,55 +204,69 @@ async function submit() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <view class="page login-page" :class="[themeClass, { 'note-dark': isDark }]" :style="{ '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px` }">
+    <view class="page login-page" :class="[themeClass, { 'note-dark': isDark, 'login-page--import': showImport }]" :style="{ '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px` }">
+      <view class="login-backdrop" aria-hidden="true">
+        <image class="login-backdrop__photo" src="/static/login-timeline.webp" mode="aspectFill" alt="" />
+      </view>
       <view class="login-shell">
         <view class="login-header">
           <view class="login-brand">
             <image class="login-mark" :src="brandMark" mode="aspectFit" aria-hidden="true" />
             <text class="login-brand__name">时光记事</text>
           </view>
-          <text class="login-title">登录云端</text>
-          <text class="login-tagline">在不同设备上，继续你的记录。</text>
+          <text class="login-title" role="heading" aria-level="1">{{ showImport ? '导入本机笔记' : '登录云端' }}</text>
+          <text class="login-tagline">{{ showImport ? '本机原始记录会保留。' : '在不同设备上，继续你的记录。' }}</text>
         </view>
         <view class="login-form">
-          <view class="login-field-group">
-            <text class="login-field-label">账号</text>
-            <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'account' }">
-              <wd-input v-model="account" custom-class="login-input-control" type="text" placeholder="邮箱或手机号" aria-label="邮箱或手机号" autocomplete="username" clearable :focus="focusedField === 'account'" :disabled="loading" @focus="focusedField = 'account'" @blur="focusedField = ''" @confirm="focusedField = 'password'">
-                <template #prefix><NoteIcon name="mail" size="36rpx" /></template>
-              </wd-input>
+          <template v-if="!showImport">
+            <view class="login-field-group">
+              <text class="login-field-label">账号</text>
+              <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'account' }">
+                <wd-input v-model="account" custom-class="login-input-control" type="text" placeholder="邮箱或手机号" aria-label="邮箱或手机号" autocomplete="username" clearable :focus="focusedField === 'account'" :disabled="loading" @focus="focusedField = 'account'" @blur="focusedField = ''" @confirm="focusedField = 'password'">
+                  <template #prefix><NoteIcon name="mail" size="36rpx" /></template>
+                </wd-input>
+              </view>
+              <text v-if="invalidField === 'account'" class="login-error" role="alert">{{ error }}</text>
             </view>
-            <text v-if="invalidField === 'account'" class="login-error" role="alert">{{ error }}</text>
-          </view>
-          <view class="login-field-group">
-            <text class="login-field-label">密码</text>
-            <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'password' }">
-              <wd-input v-model="password" custom-class="login-input-control" type="safe-password" placeholder="请输入密码" aria-label="密码" autocomplete="current-password" confirm-type="done" show-password :focus="focusedField === 'password'" :disabled="loading" @focus="focusedField = 'password'" @blur="focusedField = ''" @confirm="submit">
-                <template #prefix><NoteIcon name="lock" size="36rpx" /></template>
-              </wd-input>
+            <view class="login-field-group">
+              <text class="login-field-label">密码</text>
+              <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'password' }">
+                <wd-input v-model="password" custom-class="login-input-control" type="safe-password" placeholder="请输入密码" aria-label="密码" autocomplete="current-password" confirm-type="done" show-password :focus="focusedField === 'password'" :disabled="loading" @focus="focusedField = 'password'" @blur="focusedField = ''" @confirm="submit">
+                  <template #prefix><NoteIcon name="lock" size="36rpx" /></template>
+                </wd-input>
+              </view>
+              <text v-if="invalidField === 'password'" class="login-error" role="alert">{{ error }}</text>
             </view>
-            <text v-if="invalidField === 'password'" class="login-error" role="alert">{{ error }}</text>
-          </view>
-          <view class="login-remember-row">
-            <wd-checkbox v-model="rememberPassword" class="login-remember-control" type="square" checked-color="var(--note-accent)" :disabled="loading">记住密码</wd-checkbox>
-            <text class="login-remember__hint">仅在这台设备</text>
-          </view>
-          <view v-if="stage === 'import'" class="login-import" :aria-busy="loading">
-            <text class="login-import__title" role="status" aria-live="polite">{{ importFailed ? '导入已暂停' : importProgress?.phase === 'checking' ? '已登录，正在核对云端记录' : importProgress?.phase === 'complete' ? '导入完成' : '已登录，正在导入本机记录' }}</text>
-            <view class="login-import__track" role="progressbar" aria-label="本机笔记导入进度" :aria-valuenow="importProgress?.completed || 0" :aria-valuemax="importProgress?.total || 1" aria-valuemin="0">
-              <view class="login-import__fill" :style="{ transform: `scaleX(${importPercent / 100})` }" />
+            <view class="login-remember-row">
+              <wd-checkbox v-model="rememberPassword" class="login-remember-control" type="square" checked-color="var(--note-accent)" :disabled="loading">记住密码</wd-checkbox>
+              <text class="login-remember__hint">仅在这台设备</text>
             </view>
-            <text class="login-import__detail">{{ importDetail }}</text>
-            <text v-if="importProgress?.phase === 'image'" class="login-import__detail">
+          </template>
+          <view v-else class="login-import">
+            <text class="login-import__title" role="status">{{ importStatus }}</text>
+            <template v-if="importProgress">
+              <view class="login-import__metrics">
+                <text class="login-import__detail">{{ importProgress.completed }} / {{ importProgress.total }}</text>
+                <text class="login-import__hint">条已保存</text>
+              </view>
+              <view class="login-import__track" role="progressbar" aria-label="本机笔记导入进度"
+                :aria-valuenow="importProgress.completed" :aria-valuemax="importProgress.total || 1" aria-valuemin="0">
+                <view class="login-import__fill" :style="{ transform: `scaleX(${importPercent / 100})` }" />
+              </view>
+            </template>
+            <text v-if="importProgress?.phase === 'image'" class="login-import__hint">
               第 {{ importProgress.completed + 1 }} 条 · 图片 {{ importProgress.imageIndex }}/{{ importProgress.imageTotal }} · 上传 {{ importProgress.imagePercent }}%
             </text>
-            <text class="login-import__hint">本机原始记录会保留，已完成的记录不会重复导入。</text>
+            <text class="login-import__hint">已导入的记录会自动跳过。</text>
           </view>
           <text v-if="error && !invalidField" class="login-error" role="alert">{{ error }}</text>
-          <button class="note-btn note-btn--plain login-privacy" @tap="showPrivacyPolicy">查看《隐私政策》</button>
-          <wd-button type="primary" size="large" block class="login-submit" :aria-busy="loading" :aria-disabled="loading || closed" :disabled="closed" :loading="loading" @click="submit">{{ buttonLabel }}</wd-button>
-          <button class="login-local" :disabled="loading" @tap="startLocalMode">暂不登录，使用本机</button>
-          <text class="login-hint">本机笔记只保存在当前设备</text>
+          <wd-button v-if="!showImport || (importFailed && !loading)" type="primary" size="large" block class="login-submit" custom-class="login-submit-control"
+            :aria-busy="loading" :aria-disabled="loading || closed" :disabled="closed" :loading="loading" @click="submit">{{ buttonLabel }}</wd-button>
+          <button v-if="!showImport || (importFailed && !loading)" class="login-local" :disabled="loading" @tap="startLocalMode">
+            {{ showImport ? '返回本机' : '暂不登录，使用本机' }}
+          </button>
+          <text v-if="!showImport" class="login-hint">本机笔记只保存在当前设备</text>
+          <button v-if="!showImport" class="note-btn note-btn--plain login-privacy" @tap="showPrivacyPolicy">查看《隐私政策》</button>
         </view>
       </view>
     </view>
@@ -260,13 +276,54 @@ async function submit() {
 <style scoped lang="scss">
 .login-page {
   --wot-input-disabled-color: var(--note-text-2);
+  --wot-input-inner-placeholder-color: var(--note-text-3);
+  --wot-checkbox-unchecked-color: var(--note-text-3);
   --wot-checkbox-opacity-disabled: .76;
+  position: relative;
   display: flex;
   justify-content: center;
   padding: calc(clamp(24px, 6vh, 64px) + var(--note-inset-top)) calc(40rpx + var(--note-inset-right)) calc(48rpx + var(--note-inset-bottom)) calc(40rpx + var(--note-inset-left));
-  background: radial-gradient(ellipse at 86% 0%, rgba(var(--note-accent-rgb), .14), transparent 62%) top / 100% min(460px, 65vh) no-repeat, var(--note-bg);
+  background: var(--note-bg);
 }
+.login-backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(320px, 57vh, 540px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.login-backdrop__photo {
+  --login-photo-offset: 38px;
+  position: absolute;
+  inset: calc(-1 * var(--login-photo-offset)) 0 auto auto;
+  width: 100%;
+  height: calc(100% + var(--login-photo-offset));
+  opacity: .44;
+  transition: opacity var(--note-duration) var(--note-ease);
+}
+
+.login-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, transparent 20%, var(--note-bg) min(53%, 244px)),
+    linear-gradient(96deg, var(--note-bg), var(--note-material-thick) 35%, transparent 78%),
+    radial-gradient(ellipse at 92% 0%, rgba(var(--note-accent-rgb), .08), transparent 72%);
+}
+
+.login-page.note-dark .login-backdrop__photo {
+  opacity: .36;
+  filter: saturate(.75);
+}
+.login-page.login-page--import .login-backdrop__photo {
+  opacity: .28;
+}
+
 .login-shell {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 400px;
 }
@@ -274,25 +331,25 @@ async function submit() {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 16rpx 8rpx 44rpx;
+  padding: 16rpx 8rpx var(--note-space-2xl);
 }
 .login-brand {
   display: flex;
   align-items: center;
-  gap: 22rpx;
-  margin-bottom: 36rpx;
+  gap: var(--note-space-md);
+  margin-bottom: var(--note-space-xl);
 }
 .login-brand__name {
-  color: var(--note-accent-text);
+  color: var(--note-text);
   font-size: var(--note-font-subhead);
   font-weight: 700;
-  letter-spacing: .06em;
+  letter-spacing: .04em;
 }
 .login-mark {
   display: block;
-  width: 60px;
-  height: 60px;
-  border-radius: 15px;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--note-radius-md);
   box-shadow: 0 10px 24px rgba(0, 122, 255, .18);
 }
 .login-title {
@@ -302,19 +359,22 @@ async function submit() {
   line-height: 1.2;
   letter-spacing: var(--note-track-large);
 }
+.login-page--import .login-title {
+  font-size: var(--note-font-large);
+}
 .login-tagline {
-  margin-top: 16rpx;
-  color: var(--note-text-2);
+  margin-top: var(--note-space-sm);
+  color: var(--note-text);
+  color: color-mix(in srgb, var(--note-text) 80%, var(--note-bg));
   font-size: var(--note-font-subhead);
   line-height: 1.5;
 }
+.login-page.note-dark .login-tagline {
+  color: var(--note-text);
+}
 .login-form {
   width: 100%;
-  padding: clamp(14px, 5vw, 22px);
-  border: 1px solid var(--note-separator);
-  border-radius: 24px;
-  background: var(--note-surface);
-  box-shadow: var(--note-shadow-md);
+  padding-inline: 8rpx;
 }
 .login-field-group + .login-field-group {
   margin-top: 28rpx;
@@ -322,7 +382,7 @@ async function submit() {
 .login-field-label {
   display: block;
   margin: 0 0 12rpx;
-  color: var(--note-text-2);
+  color: var(--note-text);
   font-size: var(--note-font-footnote);
   font-weight: 600;
 }
@@ -330,7 +390,7 @@ async function submit() {
   min-height: 52px;
   border: 1rpx solid var(--note-separator);
   border-radius: var(--note-radius-md);
-  background: var(--note-fill-2);
+  background: var(--note-surface);
   transition: border-color var(--note-duration-fast) var(--note-ease), box-shadow var(--note-duration-fast) var(--note-ease);
 }
 .login-input-shell:focus-within {
@@ -370,14 +430,14 @@ async function submit() {
 .login-submit {
   margin-top: 24rpx;
 }
-:deep(.login-submit) {
+:deep(.login-submit-control) {
   min-height: 48px;
   height: 48px;
   border-radius: var(--note-radius-md);
   font-size: var(--note-font-body);
   font-weight: 600;
 }
-:deep(.login-submit:not(.is-disabled)) {
+:deep(.login-submit-control:not(.is-disabled)) {
   background: var(--note-accent-finish);
   color: var(--note-accent-contrast);
   box-shadow: var(--note-shadow-accent);
@@ -387,9 +447,9 @@ async function submit() {
   justify-content: center;
   align-items: center;
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   padding: 8rpx;
-  margin: 20rpx 0 0;
+  margin: var(--note-space-sm) 0 0;
   border: 0;
   border-radius: var(--note-radius-md);
   background: transparent;
@@ -405,13 +465,13 @@ async function submit() {
 .login-hint {
   display: block;
   text-align: center;
-  margin-top: 4rpx;
   line-height: 1.5;
 }
 .login-privacy {
-  margin-block: 4rpx 8rpx;
-  color: var(--note-accent-text);
-  font-size: var(--note-font-subhead);
+  margin-block: var(--note-space-sm) 0;
+  color: var(--note-text-2);
+  font-size: var(--note-font-footnote);
+  font-weight: 400;
 }
 .login-error {
   display: block;
@@ -421,22 +481,27 @@ async function submit() {
   line-height: 1.5;
 }
 .login-import {
-  margin: 24rpx 0 8rpx;
-  padding: 24rpx;
-  border-radius: var(--note-radius-md);
-  background: var(--note-accent-soft);
+  display: grid;
+  gap: var(--note-space-md);
+  padding-block: var(--note-space-lg) var(--note-space-xs);
+  border-top: 1px solid var(--note-separator);
 }
 .login-import__title {
   display: block;
-  font-size: var(--note-font-subhead);
-  font-weight: 600;
-  color: var(--note-text);
+  font-size: var(--note-font-body);
+  font-weight: 500;
+  color: var(--note-text-2);
+}
+.login-import__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--note-space-sm);
 }
 .login-import__track {
-  height: 4px;
+  height: 6px;
   overflow: hidden;
-  border-radius: 4px;
-  margin: 20rpx 0 12rpx;
+  border-radius: 999px;
   background: var(--note-fill);
 }
 .login-import__fill {
@@ -448,18 +513,28 @@ async function submit() {
 }
 .login-import__detail {
   display: block;
-  font-size: var(--note-font-footnote);
+  font-size: var(--note-font-large);
+  font-weight: 650;
+  line-height: 1.2;
   color: var(--note-text);
   font-variant-numeric: tabular-nums;
 }
 .login-import__hint {
   display: block;
-  margin-top: 8rpx;
   color: var(--note-text-2);
-  font-size: var(--note-font-caption);
+  font-size: var(--note-font-footnote);
   line-height: 1.5;
 }
-@media (min-width: 700px) and (min-height: 700px) { .login-page { align-items: center; } }
+@media (min-width: 700px) and (min-height: 700px) {
+  .login-page { padding-top: calc(clamp(96px, 16vh, 152px) + var(--note-inset-top)); }
+  .login-backdrop { height: min(640px, 75vh); }
+}
+@media (min-width: 900px) {
+  .login-backdrop__photo {
+    width: min(80%, 900px);
+    mask-image: linear-gradient(90deg, transparent, #000 32%);
+  }
+}
 @media (max-height: 600px) and (orientation: landscape) {
   .login-header { padding-top: 0; padding-bottom: 24rpx; }
   .login-brand { margin-bottom: 12rpx; }

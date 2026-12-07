@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import type { AssistantEntry, AssistantSource, AssistantSummary, AssistantSearch } from '@/api/noteAssistant'
 import { useNoteAssistant } from '@/composables/useNoteAssistant'
-import { formatDateTime, formatDayKey, formatTime } from '@/utils/format'
+import { dayKey, formatDateTime, formatDayKey, formatTime, parseDayKey } from '@/utils/format'
 import NoteSheet from './NoteSheet.vue'
 import NoteIcon from './NoteIcon.vue'
 
@@ -28,8 +28,20 @@ const summary = ref<AssistantSummary | null>(null)
 const search = ref<AssistantSearch | null>(null)
 const busy = ref(false)
 const error = ref('')
+type DateField = 'date' | 'time'
+const dateEdit = ref<{ entry: AssistantEntry; index: number; field: DateField } | null>(null)
+const dateDraft = ref<string | number>('00:00')
+const minDate = new Date(1900, 0, 1).getTime()
+const maxDate = new Date(2100, 11, 31).getTime()
+const pickerUnits: Record<string, string> = { year: '年', month: '月', date: '日', hour: '时', minute: '分' }
 let sequence = 0
-const title = computed(() => ({ split: 'AI 整理', summary: '当天小结', search: '智能搜索' })[props.action])
+const title = computed(() => {
+  if (dateEdit.value) return dateEdit.value.field === 'date' ? '选择日期' : '选择时间'
+  return { split: 'AI 整理', summary: '当天小结', search: '智能搜索' }[props.action]
+})
+const dateDraftLabel = computed(() => typeof dateDraft.value === 'number'
+  ? formatDayKey(dayKey(new Date(dateDraft.value).toISOString()))
+  : dateDraft.value)
 const ready = computed(() => props.action === 'summary' || Boolean(input.value.trim()))
 const saveable = computed(() => entries.value?.length && entries.value.every(entry => entry.text.trim()))
 
@@ -41,6 +53,7 @@ watch(() => [props.show, props.action, props.day], () => {
   search.value = null
   error.value = ''
   busy.value = false
+  dateEdit.value = null
 }, { immediate: true })
 
 async function generate() {
@@ -76,15 +89,30 @@ async function generate() {
 }
 
 function close(show: boolean) {
-  if (!props.saving) emit('update:show', show)
+  if (props.saving) return
+  if (!show && dateEdit.value) {
+    dateEdit.value = null
+    return
+  }
+  emit('update:show', show)
 }
 
-function chooseDate(entry: AssistantEntry, event: { detail: { value: string } }) {
-  entry.day = event.detail.value
+function editEntryField(entry: AssistantEntry, index: number, field: DateField) {
+  dateDraft.value = field === 'date' ? parseDayKey(entry.day).getTime() : entry.time || props.defaultTime || '00:00'
+  dateEdit.value = { entry, index, field }
 }
 
-function chooseTime(entry: AssistantEntry, event: { detail: { value: string } }) {
-  entry.time = event.detail.value
+function confirmEntryField() {
+  const edit = dateEdit.value
+  if (!edit) return
+  const value = dateDraft.value
+  if (edit.field === 'date' && typeof value === 'number') edit.entry.day = dayKey(new Date(value).toISOString())
+  if (edit.field === 'time' && typeof value === 'string') edit.entry.time = value
+  dateEdit.value = null
+}
+
+function formatPickerItem(part: string, value: string | number) {
+  return `${value}${pickerUnits[part] ?? ''}`
 }
 
 function sourceLabel(row: AssistantSource) {
@@ -95,18 +123,40 @@ function sourceLabel(row: AssistantSource) {
 
 <template>
   <NoteSheet :show="show" :title="title" @update:show="close">
-    <view class="note-ai" :aria-busy="busy || saving">
+    <template #title-icon>
+      <view v-if="dateEdit" class="note-ai__date-icon">
+        <NoteIcon :name="dateEdit.field === 'date' ? 'calendar' : 'time'" :size="18" />
+      </view>
+    </template>
+
+    <view v-if="dateEdit" class="note-ai__date-editor">
+      <view class="note-ai__date-heading">
+        <text class="note-ai__muted">第 {{ dateEdit.index + 1 }} 条笔记</text>
+        <text class="note-ai__date-value" aria-live="polite">{{ dateDraftLabel }}</text>
+      </view>
+      <wd-datetime-picker-view v-model="dateDraft" :type="dateEdit.field" :min-date="minDate" :max-date="maxDate"
+        :visible-item-count="5" :formatter="formatPickerItem" />
+    </view>
+    <view v-show="!dateEdit" class="note-ai" :aria-busy="busy || saving">
       <text v-if="entries?.length || summary?.highlights.length" class="note-ai__label" role="status">AI 生成</text>
       <template v-if="entries">
         <text class="note-ai__muted">请核对文字和时间，再保存为独立笔记。</text>
         <view v-for="(entry, index) in entries" :key="entry.id" class="note-ai__entry">
           <view class="note-ai__tools">
-            <picker mode="date" :value="entry.day" @change="chooseDate(entry, $event)">
-              <button class="note-ai__link" :disabled="saving" :aria-label="`修改第 ${index + 1} 条的日期`">{{ entry.day }}</button>
-            </picker>
-            <picker mode="time" :value="entry.time || defaultTime" @change="chooseTime(entry, $event)">
-              <button class="note-ai__link" :disabled="saving" :aria-label="`修改第 ${index + 1} 条的时间`">{{ entry.time || defaultTime }}</button>
-            </picker>
+            <button class="note-ai__link note-ai__date-field" role="button" :tabindex="saving ? -1 : 0"
+              :disabled="saving" :aria-label="`修改第 ${index + 1} 条的日期，${formatDayKey(entry.day)}`"
+              @tap="editEntryField(entry, index, 'date')" @keydown.enter.prevent="editEntryField(entry, index, 'date')"
+              @keydown.space.prevent="editEntryField(entry, index, 'date')">
+              <NoteIcon name="calendar" :size="14" />
+              <text>{{ formatDayKey(entry.day) }}</text>
+            </button>
+            <button class="note-ai__link note-ai__date-field" role="button" :tabindex="saving ? -1 : 0"
+              :disabled="saving" :aria-label="`修改第 ${index + 1} 条的时间，${entry.time || defaultTime}`"
+              @tap="editEntryField(entry, index, 'time')" @keydown.enter.prevent="editEntryField(entry, index, 'time')"
+              @keydown.space.prevent="editEntryField(entry, index, 'time')">
+              <NoteIcon name="time" :size="14" />
+              <text>{{ entry.time || defaultTime }}</text>
+            </button>
             <button v-if="entries.length > 1" class="note-ai__link note-ai__remove" :disabled="saving" :aria-label="`移除第 ${index + 1} 条`" @tap="entries.splice(index, 1)">
               <NoteIcon name="close" size="30rpx" />
             </button>
@@ -145,7 +195,13 @@ function sourceLabel(row: AssistantSource) {
       <text v-if="error || saveError" class="note-ai__error" role="alert">{{ error || saveError }}</text>
     </view>
     <template #footer>
-      <view v-if="entries" class="note-ai__footer">
+      <view v-if="dateEdit" class="note-ai__footer">
+        <button class="note-btn note-btn--secondary" role="button" tabindex="0" @tap="dateEdit = null"
+          @keydown.enter.prevent="dateEdit = null" @keydown.space.prevent="dateEdit = null">取消</button>
+        <button class="note-btn note-btn--primary" role="button" tabindex="0" @tap="confirmEntryField"
+          @keydown.enter.prevent="confirmEntryField" @keydown.space.prevent="confirmEntryField">完成</button>
+      </view>
+      <view v-else-if="entries" class="note-ai__footer">
         <button class="note-btn note-btn--plain" :disabled="saving" @tap="entries = null">返回修改</button>
         <button class="note-btn note-btn--primary" :disabled="!saveable || saving" @tap="emit('save', entries)">{{ saving ? '保存中…' : `保存 ${entries.length} 条` }}</button>
       </view>
@@ -164,11 +220,70 @@ function sourceLabel(row: AssistantSource) {
 .note-ai__error { color: var(--note-danger); }
 .note-ai__entry { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--note-separator); border-radius: var(--note-radius-lg); }
 .note-ai__tools, .note-ai__footer { display: flex; gap: 8px; align-items: center; }
+.note-ai__tools { flex-wrap: wrap; }
 .note-ai__footer .note-btn--primary { flex: 1; }
 .note-ai__submit { width: 100%; }
 .note-ai__link, .note-ai__source { display: flex; align-items: center; min-height: 44px; padding: 8px; margin: 0; border: 0; background: transparent; color: var(--note-accent-text); font-size: var(--note-font-footnote); line-height: 1.45; }
 .note-ai__link::after, .note-ai__source::after { border: 0; }
 .note-ai__link:active, .note-ai__source:active { background: var(--note-fill); }
+.note-ai__date-field {
+  flex: none;
+  gap: var(--note-space-xs);
+  padding: 0 var(--note-space-sm);
+  border-radius: var(--note-radius-sm);
+  background: var(--note-fill-2);
+  font-size: var(--note-font-subhead);
+  font-variant-numeric: tabular-nums;
+}
+.note-ai__date-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--note-radius-sm);
+  background: var(--note-accent-soft);
+  color: var(--note-accent-text);
+}
+.note-ai__date-editor {
+  --wot-picker-view-column-item-height: 44px;
+  --wot-picker-view-bg: var(--note-surface);
+  --wot-picker-view-padding: 0;
+  --wot-picker-view-roller-bg: var(--note-accent-soft);
+  --wot-picker-view-roller-border-radius: var(--note-radius-md);
+  --wot-picker-view-mask-start-color: var(--note-surface);
+  --wot-picker-view-mask-end-color: transparent;
+  --wot-picker-view-column-item-font-size: var(--note-font-body);
+  --wot-picker-view-column-item-color: var(--note-text);
+  --wot-picker-view-column-item-padding: 0 var(--note-space-xs);
+  padding-block: var(--note-space-md) var(--note-space-lg);
+  font-variant-numeric: tabular-nums;
+}
+/* #ifdef H5 */
+.note-ai__date-editor :deep(.uni-picker-view-content) {
+  // Uni measures the scroll extent before its own padding is initialized.
+  padding-block: calc(2 * var(--wot-picker-view-column-item-height)) !important;
+}
+.note-ai__date-editor :deep(.wd-picker-view__column-item) {
+  height: var(--wot-picker-view-column-item-height);
+}
+/* #endif */
+.note-ai__date-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--note-space-sm);
+  margin-bottom: var(--note-space-md);
+  padding: var(--note-space-md) var(--note-space-lg);
+  border-radius: var(--note-radius-md);
+  background: var(--note-fill-2);
+}
+.note-ai__date-value {
+  color: var(--note-text);
+  font-size: var(--note-font-body);
+  font-weight: 600;
+}
 .note-ai__remove { margin-left: auto; min-width: 44px; }
 .note-ai__source { width: 100%; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: var(--note-radius-sm); background: var(--note-fill-2); }
 .note-ai__source-label { display: block; line-height: 1.6; padding: 2px 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

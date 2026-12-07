@@ -13,7 +13,8 @@ export const BRIDGE_PERMISSION = '{"javascriptProxyPermission":{"urlPermissionLi
 
 const mimeTypes: Record<string, string> = {
   'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css', 'svg': 'image/svg+xml',
-  'ttf': 'font/ttf', 'woff': 'font/woff', 'woff2': 'font/woff2', 'png': 'image/png', 'json': 'application/json'
+  'ttf': 'font/ttf', 'woff': 'font/woff', 'woff2': 'font/woff2',
+  'png': 'image/png', 'webp': 'image/webp', 'json': 'application/json'
 }
 
 export function localAssets(resources: resourceManager.ResourceManager): webview.WebSchemeHandler {

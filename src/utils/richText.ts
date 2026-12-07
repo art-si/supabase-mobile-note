@@ -2,6 +2,14 @@ const TAG_PATTERN = /<[a-z][^>]*>/i
 /** Stored with generated notes so their source survives sync, backup and image export. */
 export const AI_NOTE_LABEL = '<p data-note-origin="ai">AI 生成</p>'
 
+export function hasAiNoteOrigin(content: string) {
+  return content.startsWith(AI_NOTE_LABEL)
+}
+
+export function noteBody(content: string) {
+  return hasAiNoteOrigin(content) ? content.slice(AI_NOTE_LABEL.length) : content
+}
+
 export function escapeHtml(value: string) {
   return value
     .replace(/&/g, '&amp;')
@@ -44,7 +52,7 @@ export function decorateRichHtml(html: string) {
 }
 
 export function renderNoteHtml(content: string, keyword = '') {
-  const html = isRichHtml(content) ? content : legacyToHtml(content)
+  const html = editorInitialHtml(content)
   // Keep intentional spacing between paragraphs while aligning the first visible line.
   const withoutLeadingBlankParagraphs = html.replace(/^(?:\s*<p(?:\s[^>]*)?>\s*(?:<br\s*\/?>|&nbsp;|\s)*<\/p>)+/i, '')
   const decorated = decorateRichHtml(withoutLeadingBlankParagraphs)
@@ -56,7 +64,7 @@ export function renderNoteHtml(content: string, keyword = '') {
 }
 
 export function editorInitialHtml(content: string) {
-  const body = content.startsWith(AI_NOTE_LABEL) ? content.slice(AI_NOTE_LABEL.length) : content
+  const body = noteBody(content)
   return isRichHtml(body) ? body : legacyToHtml(body)
 }
 

@@ -60,6 +60,35 @@ try {
     console.log(`${device.name}: timeline, date picker, back navigation and settings passed`)
     await context.close()
   }
+
+  const context = await browser.newContext({ viewport: { width: 348, height: 620 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  await page.route('**/rest/v1/rpc/get_note_cloud_access', route => route.fulfill({ json: 'login' }))
+  await page.goto(`${base}/#/pages/timeline/index`)
+  const calendar = page.getByRole('dialog', { name: '选择要查看的日期' })
+  const weather = page.getByRole('dialog', { name: '当前位置的天气' })
+  await page.getByLabel('打开日历，按日期查看').tap()
+  await calendar.locator('.tl-calendar-tool').filter({ hasText: '今日天气' }).tap()
+  await calendar.waitFor({ state: 'detached' })
+  await weather.waitFor()
+  const overflowWhileWeather = await page.evaluate(() => getComputedStyle(document.body).overflowY)
+  await weather.getByLabel('关闭面板').tap()
+  await page.locator('.note-tabbar [aria-label="设置"]').tap()
+  await page.locator('.mine-page').waitFor()
+  const overflowAfterSwitch = await page.evaluate(() => getComputedStyle(document.body).overflowY)
+  assert.notEqual(overflowAfterSwitch, 'hidden', 'settings inherits a scroll lock after the calendar-to-weather transition')
+  assert.equal(overflowWhileWeather, 'hidden', 'weather loses its scroll lock when the calendar finishes closing')
+  await page.mouse.move(174, 340)
+  await page.mouse.wheel(0, 1200)
+  await page.waitForFunction(() => {
+    const about = document.querySelector('.mine-about')?.getBoundingClientRect()
+    const tabbar = document.querySelector('.note-tabbar')?.getBoundingClientRect()
+    return window.scrollY > 0 && about && tabbar && about.bottom <= tabbar.top
+  })
+  await page.screenshot({ path: `${output}/settings-after-sheet-switch.png` })
+  console.log('settings scroll: calendar-to-weather transition and tab switch passed')
+  await context.close()
 } finally {
   await browser.close()
 }

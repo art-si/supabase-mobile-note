@@ -4,6 +4,14 @@
 @use './tokens.scss' as tokens;
 @use './weixin';
 
+/* #ifdef HARMONY_SHELL */
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+/* #endif */
+
 @font-face {
   font-family: 'Note Icons';
   src: url('~@/static/icons/note-icons.ttf') format('truetype');

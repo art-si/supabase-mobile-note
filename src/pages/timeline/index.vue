@@ -21,7 +21,7 @@ import { useWeatherStore } from '@/stores/weather'
 import type { Note } from '@/api/types'
 import { WEEKDAY_SHORT, dayKey, formatDayKey, formatTime, todayKey } from '@/utils/format'
 import { haptic } from '@/utils/haptic'
-import { renderNoteHtml } from '@/utils/richText'
+import { hasAiNoteOrigin, htmlToPlainText, noteBody, renderNoteHtml } from '@/utils/richText'
 import { getSystemInsets } from '@/utils/systemInsets'
 import { prefersReducedMotion } from '@/utils/spring'
 
@@ -348,7 +348,14 @@ function openAiSource(id: string) {
 }
 
 function noteText(note: Note) {
+  if (hasAiNoteOrigin(note.content)) return htmlToPlainText(noteBody(note.content))
   return (note.contentText ?? '').trim()
+}
+
+function noteEditLabel(note: Note) {
+  const preview = noteText(note).slice(0, 80) || '图片笔记'
+  const origin = hasAiNoteOrigin(note.content) ? '（AI 生成）' : ''
+  return `编辑 ${formatTime(note.createdAt)} 的笔记：${preview}${origin}`
 }
 
 function previewNoteImage(note: Note, index: number) {
@@ -522,7 +529,7 @@ function previewNoteImage(note: Note, index: number) {
                 <view class="tl-card">
                   <button
                     class="tl-card__open"
-                    :aria-label="`编辑 ${formatTime(note.createdAt)} 的笔记：${noteText(note).slice(0, 80) || '图片笔记'}`"
+                    :aria-label="noteEditLabel(note)"
                     @longpress="promptDelete(note)"
                     @tap="!longPressed && openEditor(note)"
                     @keydown.enter.prevent="openEditor(note)"
@@ -534,8 +541,9 @@ function previewNoteImage(note: Note, index: number) {
                       :nodes="renderNoteHtml(note.content, store.keyword)"
                     />
                     <text v-else class="tl-card__photo-label wxml2canvas-item" data-text="图片笔记">图片笔记</text>
-                    <view v-if="note.tags?.length" class="tl-card__tags">
+                    <view v-if="hasAiNoteOrigin(note.content) || note.tags.length" class="tl-card__tags">
                       <NoteTag v-for="tag in note.tags" :key="tag" :id="`tag-${note.id}-${note.tags.indexOf(tag)}`" class="wxml2canvas-item" data-component="true" :label="tag" />
+                      <NoteTag v-if="hasAiNoteOrigin(note.content)" :id="`tag-${note.id}-ai`" class="wxml2canvas-item" data-component="true" label="AI 生成" />
                     </view>
                   </button>
 

@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import NoteIcon from './NoteIcon.vue'
 
-withDefaults(defineProps<{ label: string; removable?: boolean }>(), { removable: false })
+withDefaults(defineProps<{ label: string; removable?: boolean; size?: 'compact' | 'regular' }>(), {
+  removable: false,
+  size: 'compact'
+})
 const emit = defineEmits<{ remove: [] }>()
 </script>
 
 <template>
-  <view class="note-tag wxml2canvas-item" :class="{ 'note-tag--removable': removable }">
+  <view
+    class="note-tag wxml2canvas-item"
+    :class="{ 'note-tag--regular': size === 'regular' || removable, 'note-tag--removable': removable }"
+  >
     <view class="note-tag__content">
       <text class="note-tag__hash wxml2canvas-item" data-text="#" aria-hidden="true">#</text>
       <text class="note-tag__label wxml2canvas-item" :data-text="label">{{ label }}</text>
@@ -42,13 +48,16 @@ const emit = defineEmits<{ remove: [] }>()
   font-size: var(--note-font-footnote);
   line-height: 1.3;
 }
+.note-tag--regular {
+  min-height: 46px;
+  border-width: 1px;
+  font-size: var(--note-font-subhead);
+}
 .note-tag--removable {
-  min-height: 44px;
   padding: 0 0 0 var(--note-space-md);
   border-color: rgba(var(--note-accent-rgb), 0.12);
   color: var(--note-accent-text);
   background: var(--note-accent-soft);
-  font-size: var(--note-font-subhead);
 }
 .note-tag__content {
   display: inline-flex;

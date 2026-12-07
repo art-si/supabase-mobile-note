@@ -34,7 +34,7 @@ import { useNotesStore } from '@/stores/notes'
 import { useStorageModeStore } from '@/stores/storageMode'
 import { formatDateTime, formatTime, dayKey, parseDayKey } from '@/utils/format'
 import { haptic } from '@/utils/haptic'
-import { AI_NOTE_LABEL, editorInitialHtml, htmlToPlainText, legacyToHtml } from '@/utils/richText'
+import { AI_NOTE_LABEL, editorInitialHtml, hasAiNoteOrigin, htmlToPlainText, legacyToHtml } from '@/utils/richText'
 import { getSystemInsets } from '@/utils/systemInsets'
 import { readEditorDraft, saveEditorDraft, clearEditorDraft } from '@/api/editorDrafts'
 
@@ -70,7 +70,7 @@ const { top: statusInset, bottom: safeBottom } = getSystemInsets()
 
 const noteId = ref('')
 const original = ref<Note | null>(null)
-const isAiNote = computed(() => Boolean(original.value?.content.startsWith(AI_NOTE_LABEL)))
+const isAiNote = computed(() => hasAiNoteOrigin(original.value?.content ?? ''))
 const mood = ref<NoteMood>('calm')
 const tags = ref<string[]>([])
 const tagInput = ref('')
@@ -115,14 +115,8 @@ const saving = ref(false)
 const deleting = ref(false)
 const createdAt = ref(new Date().toISOString())
 const dateTimeDraft = ref(createdAt.value)
-const dateValue = computed(() => {
-  const date = new Date(dateTimeDraft.value)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-})
-const timeValue = computed(() => {
-  const date = new Date(dateTimeDraft.value)
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-})
+const dateValue = computed(() => dayKey(dateTimeDraft.value))
+const timeValue = computed(() => formatTime(dateTimeDraft.value))
 
 const html = ref('')
 const plainText = ref('')
@@ -642,7 +636,7 @@ async function save() {
   saving.value = true
   const content = html.value.trim() ? html.value : '<p><br></p>'
   const draft = {
-    content: isAiNote.value && plainText.value.trim() ? AI_NOTE_LABEL + content : content,
+    content: isAiNote.value ? AI_NOTE_LABEL + content : content,
     mood: mood.value,
     images: doneImages.value.map((item) => item.objectPath),
     tags: tags.value,
@@ -746,9 +740,14 @@ function keepDraftAndExit() {
     <view class="page editor-page" :class="[themeClass, { 'note-dark': isDark }]" :style="{ '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px` }">
       <NoteNavBar>
         <template #title>
-          <button class="editor-date-title" aria-label="修改笔记日期和时间" @tap="openDateTime">
-            <text class="editor-date-title__label">{{ formatDateTime(createdAt) }}</text>
-            <NoteIcon class="editor-date-title__icon" name="chevron-right" size="11" />
+          <button class="editor-date-title" role="button" tabindex="0" aria-label="修改笔记日期和时间"
+            aria-haspopup="dialog" :aria-expanded="dateTimeOpen" @tap="openDateTime"
+            @keydown.enter.prevent="openDateTime" @keydown.space.prevent="openDateTime">
+            <view class="editor-date-title__pill">
+              <NoteIcon name="calendar" :size="14" />
+              <text class="editor-date-title__label">{{ formatDateTime(createdAt) }}</text>
+              <NoteIcon class="editor-date-title__chevron" name="chevron-right" :size="10" />
+            </view>
           </button>
         </template>
         <template #left>
@@ -772,7 +771,6 @@ function keepDraftAndExit() {
           <text>已恢复上次未完成的文字</text><button aria-label="关闭草稿提示" @tap="draftRestored = false"><NoteIcon name="close" size="24rpx" /></button>
         </view>
         <view class="editor-paper">
-          <text v-if="isAiNote" class="editor-ai-label">AI 生成</text>
           <editor
             id="note-editor"
             class="editor-richtext"
@@ -788,9 +786,9 @@ function keepDraftAndExit() {
               v-for="{ phrase, template } in quickStarts"
               :key="phrase"
               class="editor-quick-start__button"
-              :class="{ 'editor-quick-start__button--template': template }"
               role="button"
               :tabindex="editorCtx ? 0 : -1"
+              :aria-label="template?.kind ?? phrase"
               :aria-haspopup="template ? 'dialog' : undefined"
               :aria-disabled="!editorCtx"
               :disabled="!editorCtx"
@@ -800,6 +798,7 @@ function keepDraftAndExit() {
               @keydown.space.prevent="openQuickStart(phrase, template)"
             >
               <NoteRecordIcon v-if="template" :name="template.icon" />
+              <NoteIcon v-else name="tag" :size="20" />
               <text class="editor-quick-start__label">{{ template?.kind ?? phrase }}</text>
             </button>
           </view>
@@ -860,8 +859,9 @@ function keepDraftAndExit() {
             </button>
           </view>
 
-          <view v-if="tags.length" class="editor-tags" aria-label="已添加的标签">
+          <view v-if="isAiNote || tags.length" class="editor-tags" aria-label="笔记标签">
             <NoteTag v-for="tag in tags" :key="tag" :label="tag" removable @remove="removeTag(tag)" />
+            <NoteTag v-if="isAiNote" label="AI 生成" size="regular" />
           </view>
         </view>
 
@@ -1086,37 +1086,31 @@ function keepDraftAndExit() {
 .editor-quick-start__button {
   box-sizing: border-box;
   display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
+  gap: var(--note-space-xs);
+  min-width: 48px;
   max-width: 100%;
-  min-height: 44px;
+  min-height: 56px;
   margin: 0;
-  padding: 8px 12px;
+  padding: 6px 8px;
   border: 0;
   border-radius: var(--note-radius-md);
   background: var(--note-fill-2);
-  color: var(--note-text-2);
-  font-size: var(--note-font-footnote);
-  line-height: 1.35;
-  white-space: normal;
-}
-.editor-quick-start__button--template {
-  flex: 1 0 48px;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 80px;
-  min-height: 56px;
-  padding: 6px 4px;
   color: var(--note-accent-text);
   font-size: var(--note-font-subhead);
   font-weight: 500;
+  line-height: 1.35;
 }
 .editor-quick-start__label {
   min-width: 0;
   max-width: 100%;
   color: var(--note-text-2);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .editor-quick-start__button::after, .editor-phrase-insert::after {
   border: 0;
@@ -1163,33 +1157,39 @@ function keepDraftAndExit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   min-height: 44px;
   max-width: 100%;
-  overflow: hidden;
   margin: 0;
-  padding: 0 6rpx;
+  padding: 0;
   border: 0;
-  color: var(--note-text);
+  color: var(--note-accent-text);
   background: transparent;
-  font-size: clamp(14px, 3.9vw, 17px);
+  font-size: var(--note-font-subhead);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.editor-date-title__pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 2px 10px;
+  border-radius: var(--note-radius-lg);
+  background: var(--note-accent-soft);
+  line-height: 1.35;
+  transition: background-color var(--note-duration-fast) var(--note-ease);
+}
+
+.editor-date-title__label {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.editor-date-title__label { overflow: hidden; text-overflow: ellipsis; }
-.editor-date-title__icon { color: var(--note-accent-text); transform: rotate(90deg); }
-.editor-date-title:active { opacity: .7; }
-.editor-date-title::after {
-  border: 0;
-}
-:deep(.editor-page .note-navbar__title) {
-  color: var(--note-text);
-  font-size: var(--note-font-title3);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
+.editor-date-title__chevron { transform: rotate(90deg); }
+.editor-date-title:active .editor-date-title__pill { background: var(--note-fill); }
+.editor-date-title::after { border: 0; }
 
 .editor-nav-btn {
   height: 88rpx;
@@ -1230,14 +1230,6 @@ function keepDraftAndExit() {
   border: 0;
   background: transparent;
   box-shadow: none;
-}
-
-.editor-ai-label {
-  display: block;
-  margin: 0 8px 8px;
-  color: var(--note-text-2);
-  font-size: var(--note-font-footnote);
-  font-weight: 600;
 }
 
 .editor-richtext {
@@ -1305,6 +1297,7 @@ function keepDraftAndExit() {
 
 .editor-media {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--note-space-md);
   margin-top: var(--note-space-md);
 }
@@ -1317,6 +1310,7 @@ function keepDraftAndExit() {
 
 .editor-tags {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 12rpx;
   margin-top: 24rpx;
@@ -1366,8 +1360,11 @@ function keepDraftAndExit() {
 }
 
 .editor-media__img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 
 .editor-media__mask {

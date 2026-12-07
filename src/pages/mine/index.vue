@@ -327,7 +327,7 @@ async function confirmMineAction() {
             <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
           </button>
         </view>
-        <text class="mine-version">时光记事 · 1.0.11</text>
+        <text class="mine-version">时光记事 · 1.0.12</text>
 
         <button v-if="storage.mode === 'cloud'" class="note-btn note-btn--danger mine-logout" @tap="logout">
           <NoteIcon name="logout" size="32rpx" />

@@ -102,6 +102,7 @@ struct Index {
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .fileAccess(false)
+        .zoomAccess(false)
         .darkMode(WebDarkMode.Auto)
         .forceDarkAccess(false)
         .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_VISUAL)

@@ -37,7 +37,7 @@ function decline() {
 </script>
 
 <template>
-  <view class="privacy" :class="themeClass" :style="{ '--note-status-inset': `${top}px`, '--note-native-bottom': `${bottom}px` }">
+  <view class="page privacy" :class="themeClass" :style="{ '--note-status-inset': `${top}px`, '--note-safe-bottom': `${bottom}px` }">
     <NoteNavBar title="隐私政策" :back="!needsConsent" />
     <view class="privacy__content">
       <view v-if="needsConsent" class="privacy__intro note-card">
@@ -56,12 +56,8 @@ function decline() {
 <style scoped lang="scss">
 .privacy {
   display: flex;
-  min-height: 100vh;
-  min-height: 100dvh;
   flex-direction: column;
-  padding-top: var(--note-nav-height);
-  background: var(--note-bg);
-  color: var(--note-text);
+  padding: var(--note-nav-height) 0 0;
 }
 
 .privacy__content {

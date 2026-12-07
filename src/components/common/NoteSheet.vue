@@ -1,5 +1,15 @@
+<script lang="ts">
+// #ifdef H5
+// Closing a sheet can overlap the opening of the next one.
+const scrollLockOwners = new Set<string>()
+// #endif
+</script>
+
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onUnmounted, ref, useSlots, watch } from 'vue'
+// #ifdef H5
+import { onActivated, onDeactivated } from 'vue'
+// #endif
 import NoteIcon from './NoteIcon.vue'
 import { projectMomentum, rubberband, spring } from '@/utils/spring'
 import { getSystemInsets } from '@/utils/systemInsets'
@@ -32,9 +42,7 @@ let dragOffset = 0
 let lastY = 0
 let lastTime = 0
 let velocity = 0
-let savedOverflow = ''
 let mouseDown = false
-let scrollLocked = false
 let openSequence = 0
 let lastTouchTime = 0
 
@@ -59,6 +67,17 @@ function measure() {
 
 // #ifdef H5
 let previousFocus: HTMLElement | null = null
+let pageActive = true
+
+onActivated(() => {
+  pageActive = true
+  if (mounted.value) lockPageScroll(true)
+})
+onDeactivated(() => {
+  pageActive = false
+  lockPageScroll(false)
+})
+
 function panelControls() {
   const panel = document.getElementById(panelId)
   return Array.from(panel?.querySelectorAll<HTMLElement>('button:not([disabled]), uni-button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex="0"]') || []).filter(element => element.getBoundingClientRect().height > 0)
@@ -84,16 +103,14 @@ function onKeydown(event: KeyboardEvent) {
 
 function lockPageScroll(lock: boolean) {
   // #ifdef H5
-  if (lock === scrollLocked) return
-  scrollLocked = lock
-  if (lock) {
-    savedOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+  if (lock && pageActive) {
+    scrollLockOwners.add(panelId)
     window.addEventListener('keydown', onKeydown)
   } else {
-    document.body.style.overflow = savedOverflow
+    scrollLockOwners.delete(panelId)
     window.removeEventListener('keydown', onKeydown)
   }
+  document.body.classList.toggle('note-sheet-scroll-locked', scrollLockOwners.size > 0)
   // #endif
   void lock
 }
@@ -162,7 +179,7 @@ watch(() => props.show, (value) => (value ? void open() : close()), { immediate:
 onUnmounted(() => {
   openSequence += 1
   cancelSpring?.()
-  if (mounted.value) lockPageScroll(false)
+  lockPageScroll(false)
   // #ifdef H5
   window.removeEventListener('mousemove', onMouseMove)
   window.removeEventListener('mouseup', onMouseUp)
@@ -191,7 +208,7 @@ function moveDrag(y: number) {
   offset.value = delta >= 0 ? delta : rubberband(delta, 180)
 }
 
-function endDrag(cancelled = false) {
+async function endDrag(cancelled = false) {
   if (!dragging.value) return
   dragging.value = false
   if (Date.now() - lastTime > 80) velocity = 0
@@ -199,7 +216,8 @@ function endDrag(cancelled = false) {
   const projected = current + projectMomentum(velocity, 0.99)
   if (!cancelled && (projected > (panelHeight || 420) * 0.32 || velocity > 900)) {
     requestClose()
-    return
+    await nextTick()
+    if (!props.show) return
   }
   cancelSpring = spring(current, 0, {
     damping: 0.9,
@@ -441,6 +459,10 @@ function onTouchCancel() {
 }
 
 /* #ifdef H5 */
+:global(body.note-sheet-scroll-locked) {
+  overflow-y: hidden;
+}
+
 .note-sheet__body {
   overflow-y: auto;
   scrollbar-width: none;
