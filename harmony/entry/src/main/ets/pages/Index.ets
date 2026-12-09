@@ -103,9 +103,11 @@ struct Index {
         .domStorageAccess(true)
         .fileAccess(false)
         .zoomAccess(false)
+        .metaViewport(true)
+        .overviewModeAccess(false)
         .darkMode(WebDarkMode.Auto)
         .forceDarkAccess(false)
-        .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_VISUAL)
+        .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_CONTENT)
         .javaScriptProxy({
           object: this.host, name: 'NoteHarmony', methodList: ['exitApp', 'setDark', 'savePng', 'hasLocationPermission'],
           controller: this.controller, permission: BRIDGE_PERMISSION

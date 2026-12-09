@@ -115,7 +115,7 @@ try {
 
   await page.locator('[aria-label="写一条新笔记"]').click()
   await page.locator('.editor-quick-start uni-button:not([disabled])').filter({ hasText: '喂奶' }).click()
-  await page.locator('.template input').fill('120')
+  await page.getByRole('dialog', { name: '喂奶记录' }).locator('input').fill('120')
   await page.getByText('插入记录', { exact: true }).click()
   await page.locator('.ql-editor').getByText('喂奶： 120毫升').waitFor()
   await page.locator('.ql-editor').fill('测试可恢复的文字草稿')

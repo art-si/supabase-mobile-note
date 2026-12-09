@@ -66,7 +66,7 @@ const emit = defineEmits<{ remove: [] }>()
   min-width: 0;
 }
 .note-tag__hash { opacity: 0.7; }
-.note-tag__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-tag__label { min-width: 0; overflow-wrap: anywhere; }
 .note-tag__remove {
   flex: none;
   display: flex;

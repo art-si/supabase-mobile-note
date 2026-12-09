@@ -22,6 +22,7 @@ import { getUserFacingErrorMessage } from '@/api/supabase'
 import { getStorageMode } from '@/utils/storageMode'
 
 const { theme, themeName, themeClass, isDark } = usePageTheme()
+const versionName = __NOTE_VERSION__
 const auth = useAuthStore()
 const store = useNotesStore()
 const storage = useStorageModeStore()
@@ -63,7 +64,11 @@ const avatarInitial = computed(() => {
   const name = [auth.profile?.nickName, metadata?.display_name, metadata?.full_name, metadata?.name, auth.user?.email].find(
     (value): value is string => typeof value === 'string' && Boolean(value.trim())
   )
-  return Array.from(name?.trim() || '云')[0]?.toLocaleUpperCase()
+  const displayName = name?.trim() || '云'
+  const first = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter().segment(displayName)[Symbol.iterator]().next().value?.segment
+    : Array.from(displayName)[0]
+  return first?.toLocaleUpperCase() || '云'
 })
 
 onLoad(async () => {
@@ -204,7 +209,7 @@ async function confirmMineAction() {
             <text v-else>{{ avatarInitial }}</text>
           </button>
           <view class="mine-account__copy">
-            <text class="mine-account__label">{{ auth.profile?.nickName || '云端账号' }}</text>
+            <text class="mine-account__label">{{ auth.profile?.nickName?.trim() || '云端账号' }}</text>
             <text class="mine-account__value">{{ account }}</text>
           </view>
         </view>
@@ -213,7 +218,7 @@ async function confirmMineAction() {
         <view class="mine-section note-card">
           <view class="mine-row">
             <view class="mine-row__label">
-              <NoteIcon name="palette" :size="18" />
+              <view class="mine-data-row__icon"><NoteIcon name="palette" :size="18" /></view>
               <text>主题色</text>
             </view>
             <view class="mine-swatches">
@@ -239,7 +244,7 @@ async function confirmMineAction() {
           </view>
           <view class="mine-row mine-row--border">
             <view class="mine-row__label">
-              <NoteIcon name="settings" :size="18" />
+              <view class="mine-data-row__icon"><NoteIcon name="settings" :size="18" /></view>
               <text>外观</text>
             </view>
           </view>
@@ -320,14 +325,14 @@ async function confirmMineAction() {
         </view>
         <text class="mine-data-caption">已删除记录和修改前版本保留在这台设备，可随时恢复。</text>
 
-        <view class="mine-section note-card mine-about">
+        <view class="mine-section mine-data-list note-card mine-about">
           <button class="mine-data-row" @tap="showPrivacyPolicy">
             <view class="mine-data-row__icon"><NoteIcon name="info" :size="18" /></view>
             <text class="mine-data-row__label">隐私政策</text>
             <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
           </button>
         </view>
-        <text class="mine-version">时光记事 · 1.0.12</text>
+        <text class="mine-version">时光记事 · {{ versionName }}</text>
 
         <button v-if="storage.mode === 'cloud'" class="note-btn note-btn--danger mine-logout" @tap="logout">
           <NoteIcon name="logout" size="32rpx" />
@@ -432,6 +437,7 @@ async function confirmMineAction() {
 .mine-account__label {
   color: var(--note-text-2);
   font-size: var(--note-font-footnote);
+  overflow-wrap: anywhere;
 }
 .mine-account__value {
   color: var(--note-text);
@@ -440,7 +446,7 @@ async function confirmMineAction() {
 }
 .mine-version {
   display: block;
-  margin-top: 32rpx;
+  margin-top: var(--note-space-lg);
   text-align: center;
   color: var(--note-text-3);
   font-size: var(--note-font-footnote);
@@ -453,6 +459,7 @@ async function confirmMineAction() {
   box-shadow: var(--note-shadow-sm);
 }
 .mine-data-list { padding: 0 16px; }
+.mine-about { margin-top: var(--note-space-lg); }
 .mine-data-row {
   position: relative; display: grid; align-items: center; column-gap: 12px;
   grid-template-columns: 32px minmax(0, 1fr) auto 16px;
@@ -472,7 +479,7 @@ async function confirmMineAction() {
 .mine-data-row__value { grid-column: 3; max-width: 8em; color: var(--note-text-2); font-size: var(--note-font-footnote); line-height: 1.4; text-align: right; overflow-wrap: anywhere; }
 .mine-data-row__accessory { grid-column: 4; justify-self: center; }
 .mine-data-row__value--alert { color: var(--note-accent-text); }
-.mine-data-caption { display: block; margin: 8px 12px 0; color: var(--note-text-2); font-size: var(--note-font-caption); line-height: 1.5; }
+.mine-data-caption { display: block; margin: var(--note-space-sm) var(--note-space-md) 0; color: var(--note-text-2); font-size: var(--note-font-caption); line-height: 1.5; }
 .mine-backup { display: grid; gap: var(--note-space-md); padding-block: var(--note-space-sm) var(--note-space-lg); color: var(--note-text-2); font-size: var(--note-font-subhead); line-height: 1.55; }
 .mine-backup__error { color: var(--note-danger); }
 .mine-backup__submit { width: 100%; }
@@ -543,7 +550,7 @@ async function confirmMineAction() {
 
 .mine-section-title {
   display: block;
-  margin: 32rpx 16rpx 12rpx;
+  margin: 32rpx var(--note-space-md) 12rpx;
   color: var(--note-text-2);
   font-size: var(--note-font-footnote);
   font-weight: 600;
@@ -568,7 +575,7 @@ async function confirmMineAction() {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 16rpx;
+  gap: var(--note-space-md);
   color: var(--note-text);
   font-size: var(--note-font-body);
   font-weight: 500;
@@ -670,6 +677,6 @@ async function confirmMineAction() {
 
 .mine-logout {
   width: 100%;
-  margin-top: 48rpx;
+  margin-top: var(--note-space-lg);
 }
 </style>

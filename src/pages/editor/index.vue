@@ -14,6 +14,7 @@ import NoteCalendar from '@/components/common/NoteCalendar.vue'
 import NoteActionSheet from '@/components/common/NoteActionSheet.vue'
 // #ifdef H5
 import NoteCamera from '@/components/common/NoteCamera.vue'
+import { trackVisualKeyboard } from '@/utils/visualKeyboard'
 // #endif
 import NoteAssistant from '@/components/common/NoteAssistant.vue'
 import { createNoteBatch, getCloudNote } from '@/api/notes'
@@ -125,7 +126,7 @@ const formats = ref<Record<string, unknown>>({})
 const editorCtx = ref<EditorContext | null>(null)
 const attachments = ref<Attachment[]>([])
 const emojiOpen = ref(false)
-const keyboardHeight = ref(0)
+const keyboardOpen = ref(false)
 
 let keySeed = 0
 let persisted = false
@@ -183,13 +184,12 @@ const toolbarBottom = computed(() =>
   `${keyboardOffset.value}px`
 )
 const keyboardOffset = ref(0)
-let viewportBaseHeight = 0
-let viewportBaseWidth = 0
-const toolbarInset = computed(() => keyboardHeight.value > 0 ? '0px' : 'var(--note-inset-bottom)')
-const emojiBottom = computed(() => `calc(${toolbarBottom.value} + 50px + ${toolbarInset.value})`)
+const editorViewportStyle = ref<Record<string, string>>({})
+const toolbarInset = computed(() => keyboardOpen.value ? '0px' : 'var(--note-inset-bottom)')
+const toolbarTopInset = computed(() => `calc(${toolbarBottom.value} + 50px + ${toolbarInset.value})`)
 
 function onKeyboardHeightChange(result: { height: number }) {
-  keyboardHeight.value = result.height
+  keyboardOpen.value = result.height > 0
   keyboardOffset.value = result.height
 }
 
@@ -208,20 +208,20 @@ function updateCreatedTime(value: string) {
 }
 
 // #ifdef H5
+const measureKeyboard = trackVisualKeyboard()
 // H5 运行时没有 onKeyboardHeightChange，用 visualViewport推算键盘高度。
 function syncKeyboardHeight() {
   const viewport = window.visualViewport
   if (!viewport) return
-  const { innerWidth, innerHeight } = window
-  // A rotation or split-screen resize changes the viewport even with the keyboard closed.
-  const editing = document.activeElement?.matches('input, textarea, [contenteditable="true"]')
-  viewportBaseHeight = !editing || innerWidth !== viewportBaseWidth
-    ? innerHeight
-    : Math.max(viewportBaseHeight, innerHeight)
-  viewportBaseWidth = innerWidth
-  keyboardOffset.value = Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop))
-  const resizedHeight = viewportBaseHeight - innerHeight
-  keyboardHeight.value = Math.max(keyboardOffset.value, resizedHeight > 120 ? resizedHeight : 0)
+  // #ifdef HARMONY_SHELL
+  // ArkWeb can move the visual viewport independently of the fixed layout after a system picker.
+  editorViewportStyle.value['--editor-viewport-left'] = `${viewport.offsetLeft}px`
+  editorViewportStyle.value['--editor-viewport-width'] = `${viewport.width}px`
+  // #endif
+  const editing = document.activeElement?.matches('#note-editor [contenteditable="true"]') ?? false
+  const keyboard = measureKeyboard(editing)
+  keyboardOffset.value = keyboard.open ? keyboard.bottom : 0
+  keyboardOpen.value = keyboard.open
 }
 
 function beforeUnload(event: BeforeUnloadEvent) {
@@ -242,7 +242,10 @@ onLoad(async (query) => {
   // #endif
   // #ifdef H5
   window.visualViewport?.addEventListener('resize', syncKeyboardHeight)
+  window.visualViewport?.addEventListener('scroll', syncKeyboardHeight)
   window.addEventListener('resize', syncKeyboardHeight)
+  document.addEventListener('focusin', syncKeyboardHeight)
+  document.addEventListener('focusout', syncKeyboardHeight)
   syncKeyboardHeight()
   window.addEventListener('beforeunload', beforeUnload)
   // #endif
@@ -299,8 +302,11 @@ onUnload(() => {
   // #ifdef H5
   window.removeEventListener('note-camera-unavailable', openCamera)
   window.visualViewport?.removeEventListener('resize', syncKeyboardHeight)
+  window.visualViewport?.removeEventListener('scroll', syncKeyboardHeight)
   window.removeEventListener('beforeunload', beforeUnload)
   window.removeEventListener('resize', syncKeyboardHeight)
+  document.removeEventListener('focusin', syncKeyboardHeight)
+  document.removeEventListener('focusout', syncKeyboardHeight)
   const root = document.querySelector('#note-editor .ql-editor')
   root?.removeEventListener('input', syncEditorFromDom)
   root?.removeEventListener('compositionend', syncEditorFromDom)
@@ -519,6 +525,13 @@ async function selectImageSource(value: string) {
     addSelectedImages(await chooseNoteImages(remaining, source))
   } catch (error) {
     uni.showToast({ title: getUserFacingErrorMessage(error, '选择图片失败'), icon: 'none' })
+  } finally {
+    // #ifdef HARMONY_SHELL
+    if (!disposed) {
+      hideKeyboard()
+      syncKeyboardHeight()
+    }
+    // #endif
   }
 }
 
@@ -737,7 +750,7 @@ function keepDraftAndExit() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <view class="page editor-page" :class="[themeClass, { 'note-dark': isDark }]" :style="{ '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px` }">
+    <view class="page editor-page" :class="[themeClass, { 'note-dark': isDark }]" :style="[editorViewportStyle, { '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px`, '--editor-toolbar-top-inset': toolbarTopInset }]">
       <NoteNavBar>
         <template #title>
           <button class="editor-date-title" role="button" tabindex="0" aria-label="修改笔记日期和时间"
@@ -873,7 +886,7 @@ function keepDraftAndExit() {
 
 
 
-      <view v-if="emojiOpen" class="editor-emoji" :style="{ bottom: emojiBottom }">
+      <view v-if="emojiOpen" class="editor-emoji" :style="{ bottom: toolbarTopInset }">
         <NoteEmojiPanel @pick="onEmojiPick" @close="emojiOpen = false" />
       </view>
 
@@ -933,7 +946,7 @@ function keepDraftAndExit() {
         <view class="editor-toolbar__spacer" />
 
         <button
-          v-if="keyboardHeight > 0"
+          v-if="keyboardOpen"
           class="editor-tool"
           aria-label="收起键盘"
           @mousedown.prevent
@@ -1153,6 +1166,30 @@ function keepDraftAndExit() {
   background: var(--note-surface);
 }
 
+/* #ifdef H5 */
+// Keep the editor out of document scrolling when ArkWeb returns from the photo picker.
+.editor-page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: var(--editor-toolbar-top-inset);
+}
+/* #endif */
+
+/* #ifdef HARMONY_SHELL */
+.editor-page {
+  // Keep the fixed header, toolbar and sheets in the same visible frame as the editor body.
+  left: var(--editor-viewport-left, 0px);
+  right: auto;
+  width: var(--editor-viewport-width, 100%);
+  box-sizing: border-box;
+  contain: paint;
+  touch-action: pan-y;
+}
+/* #endif */
+
 .editor-date-title {
   display: flex;
   align-items: center;
@@ -1220,6 +1257,18 @@ function keepDraftAndExit() {
 
 .editor-body {
   padding: calc(var(--note-nav-height) + var(--note-space-md)) var(--note-content-inset) 0;
+
+  /* #ifdef H5 */
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--note-space-lg);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: var(--note-nav-height);
+  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
+  /* #endif */
 }
 
 
@@ -1246,7 +1295,7 @@ function keepDraftAndExit() {
   width: 100%;
   min-height: var(--editor-min-height);
   color: var(--note-text);
-  font-size: var(--note-font-body);
+  font-size: var(--note-font-input);
   line-height: 1.6;
 }
 

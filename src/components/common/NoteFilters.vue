@@ -59,7 +59,7 @@ async function apply(reset = false) {
 .filters__dates { display: flex; gap: 12px; align-items: center; }
 .filters__dates button { flex: 1; min-width: 0; gap: 8px; margin: 0; padding: 0 8px; border: 0; color: var(--note-text); line-height: 1.4; display: flex; justify-content: center; align-items: center; min-height: 48px; border-radius: var(--note-radius-md); background: var(--note-fill-2); font-size: var(--note-font-body); }
 .filters__dates button::after { border: 0; }
-.filters__input { min-height: 48px; background: var(--note-fill-2); border-radius: var(--note-radius-md); padding: 0 12px; font-size: var(--note-font-body); }
+.filters__input { min-height: 48px; background: var(--note-fill-2); border-radius: var(--note-radius-md); padding: 0 12px; font-size: var(--note-font-input); }
 .filters__tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .filters__tags button { margin: 0; padding: 0 12px; min-height: 44px; display: flex; align-items: center; max-width: 100%; border: 0; border-radius: var(--note-radius-md); color: var(--note-text-2); background: var(--note-fill-2); white-space: normal; overflow-wrap: anywhere; font-size: var(--note-font-footnote); line-height: 1.4; }
 .filters__tags button::after { border: 0; }

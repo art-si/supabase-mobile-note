@@ -1,9 +1,25 @@
 import { defineConfig, type Plugin } from 'vite'
+import getPort, { portNumbers } from 'get-port'
 import uniPlugin from '@dcloudio/vite-plugin-uni'
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import manifest from './src/manifest.json'
 
 const uni = (uniPlugin as unknown as { default?: typeof uniPlugin }).default || uniPlugin
+const noteVersion = process.env.UNI_CUSTOM_SCRIPT === 'harmony-web'
+  ? JSON.parse(readFileSync(resolve('harmony/AppScope/app.json5'), 'utf8')).app.versionName as string
+  : manifest.versionName
+
+const mobilePortPlugin = (isPreview?: boolean): Plugin => ({
+  name: 'mobile-h5-port',
+  apply: 'serve',
+  async configResolved(config) {
+    const server = isPreview ? config.preview : config.server
+    const start = server.port
+    // Keep Vite's or the caller's starting point; check all local addresses, not just the wildcard bind.
+    if (start && !server.strictPort) server.port = await getPort({ port: start < 1024 ? start : portNumbers(start, 65535) })
+  }
+})
 
 const h5OutputPlugin = (): Plugin => ({
   name: 'note-h5-output',
@@ -35,7 +51,8 @@ const miniScreenshotPlugin = () => ({
   }
 })
 
-export default defineConfig({
+export default defineConfig(({ isPreview }) => ({
+  define: { __NOTE_VERSION__: JSON.stringify(noteVersion) },
   // 使用相对资源路径，兼容 https://<user>.github.io/<repository>/ 形式的 GitHub Pages。
   base: process.env.UNI_PLATFORM === 'h5' ? './' : '/',
   server: {
@@ -58,5 +75,5 @@ export default defineConfig({
       }
     }
   },
-  plugins: [uni(), h5OutputPlugin(), miniScreenshotPlugin()]
-})
+  plugins: [uni(), mobilePortPlugin(isPreview), h5OutputPlugin(), miniScreenshotPlugin()]
+}))

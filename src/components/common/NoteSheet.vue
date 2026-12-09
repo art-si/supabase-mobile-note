@@ -9,6 +9,7 @@ const scrollLockOwners = new Set<string>()
 import { computed, getCurrentInstance, nextTick, onUnmounted, ref, useSlots, watch } from 'vue'
 // #ifdef H5
 import { onActivated, onDeactivated } from 'vue'
+import { trackVisualKeyboard } from '@/utils/visualKeyboard'
 // #endif
 import NoteIcon from './NoteIcon.vue'
 import { projectMomentum, rubberband, spring } from '@/utils/spring'
@@ -34,6 +35,7 @@ const mounted = ref(false)
 const scrimOn = ref(false)
 const offset = ref<number | null>(null)
 const dragging = ref(false)
+const keyboardStyle = ref<Record<string, string>>({})
 
 let panelHeight = 0
 let cancelSpring: (() => void) | null = null
@@ -68,6 +70,30 @@ function measure() {
 // #ifdef H5
 let previousFocus: HTMLElement | null = null
 let pageActive = true
+const measureKeyboard = trackVisualKeyboard()
+
+function syncKeyboardViewport() {
+  const panel = document.getElementById(panelId)
+  const field = document.activeElement
+  const editing = Boolean(props.show && panel?.contains(field) && field?.matches('input, textarea, [contenteditable="true"]'))
+  const keyboard = measureKeyboard(editing)
+  keyboardStyle.value = keyboard.open ? {
+    '--note-sheet-viewport-top': `${keyboard.top}px`,
+    '--note-sheet-viewport-bottom': `${keyboard.bottom}px`,
+    '--note-sheet-bottom-padding': '0px'
+  } : {}
+  if (!keyboard.open || !(field instanceof HTMLElement) || !panel) return
+
+  void nextTick(() => {
+    if (document.activeElement !== field) return
+    const body = panel.querySelector<HTMLElement>('.note-sheet__body')
+    if (!body?.contains(field)) return
+    const visible = body.getBoundingClientRect()
+    const focused = field.getBoundingClientRect()
+    if (focused.bottom > visible.bottom) body.scrollTop += focused.bottom - visible.bottom + 8
+    else if (focused.top < visible.top) body.scrollTop -= visible.top - focused.top + 8
+  })
+}
 
 onActivated(() => {
   pageActive = true
@@ -106,9 +132,21 @@ function lockPageScroll(lock: boolean) {
   if (lock && pageActive) {
     scrollLockOwners.add(panelId)
     window.addEventListener('keydown', onKeydown)
+    window.addEventListener('resize', syncKeyboardViewport)
+    window.visualViewport?.addEventListener('resize', syncKeyboardViewport)
+    window.visualViewport?.addEventListener('scroll', syncKeyboardViewport)
+    document.addEventListener('focusin', syncKeyboardViewport)
+    document.addEventListener('focusout', syncKeyboardViewport)
+    syncKeyboardViewport()
   } else {
     scrollLockOwners.delete(panelId)
     window.removeEventListener('keydown', onKeydown)
+    window.removeEventListener('resize', syncKeyboardViewport)
+    window.visualViewport?.removeEventListener('resize', syncKeyboardViewport)
+    window.visualViewport?.removeEventListener('scroll', syncKeyboardViewport)
+    document.removeEventListener('focusin', syncKeyboardViewport)
+    document.removeEventListener('focusout', syncKeyboardViewport)
+    keyboardStyle.value = {}
   }
   document.body.classList.toggle('note-sheet-scroll-locked', scrollLockOwners.size > 0)
   // #endif
@@ -269,7 +307,7 @@ function onTouchCancel() {
 </script>
 
 <template>
-  <view v-if="mounted" class="note-sheet" :style="{ zIndex }">
+  <view v-if="mounted" class="note-sheet" :style="[keyboardStyle, { zIndex }]">
     <view
       class="note-sheet__scrim"
       :class="{ 'note-sheet__scrim--on': scrimOn }"
@@ -339,6 +377,8 @@ function onTouchCancel() {
   box-sizing: border-box;
   position: fixed;
   inset: 0;
+  top: var(--note-sheet-viewport-top, 0px);
+  bottom: var(--note-sheet-viewport-bottom, 0px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -368,8 +408,8 @@ function onTouchCancel() {
   max-width: 640px;
   max-height: 86vh;
   max-height: 86dvh;
-  max-height: min(86dvh, calc(100dvh - var(--note-inset-top, env(safe-area-inset-top)) - 12px));
-  padding-bottom: max(var(--note-inset-bottom, env(safe-area-inset-bottom)), var(--note-sheet-safe-bottom, 0px));
+  max-height: min(86dvh, calc(100% - var(--note-inset-top, env(safe-area-inset-top)) - 12px));
+  padding-bottom: var(--note-sheet-bottom-padding, max(var(--note-inset-bottom, env(safe-area-inset-bottom)), var(--note-sheet-safe-bottom, 0px)));
   border-radius: var(--note-radius-xl) var(--note-radius-xl) 0 0;
   background: var(--note-surface);
   box-shadow: var(--note-shadow-floating);

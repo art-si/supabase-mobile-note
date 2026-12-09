@@ -34,6 +34,8 @@ page,
   --note-font-footnote: max(24rpx, 12px);
   --note-font-subhead: max(26rpx, 13px);
   --note-font-body: max(27rpx, 14px);
+  --note-font-input: max(16px, var(--note-font-body));
+  --wot-input-inner-font-size: var(--note-font-input);
   --note-font-title3: max(32rpx, 16px);
   --note-font-title2: max(36rpx, 18px);
   --note-font-title1: max(44rpx, 22px);
@@ -149,8 +151,8 @@ textarea:focus-visible {
   transition: background-color var(--note-duration-fast) var(--note-ease), transform var(--note-duration-fast) var(--note-ease);
 }
 .note-toolbar-action::after { border: 0; }
-.note-toolbar-action:active:not([disabled]) { background: var(--note-fill-2); transform: scale(.94); }
-.note-toolbar-action.button-hover:not([disabled]) { color: var(--note-accent-text); background: var(--note-fill-2); }
+.note-toolbar-action:active:not([disabled]),
+.note-toolbar-action.button-hover:not([disabled]) { color: var(--note-text-2); background: var(--note-fill-2); transform: scale(.94); }
 
 /* Uni-app paints disabled native buttons with a platform fill, including icon and text buttons. */
 button[disabled]:not([type]):not(.wd-button) {
@@ -254,7 +256,7 @@ button[disabled]:not([type]):not(.wd-button) {
   min-width: 0;
   height: 100%;
   color: var(--note-text);
-  font-size: var(--note-font-body);
+  font-size: var(--note-font-input);
   background: transparent;
 }
 
@@ -324,6 +326,8 @@ uni-scroll-view .uni-scroll-view::-webkit-scrollbar {
 .page { animation: note-page-in 180ms ease-out; }
 @keyframes note-page-in { from { opacity: 0; } to { opacity: 1; } }
 button, [role='button'] { cursor: pointer; }
+button, a, [role='button'] { touch-action: manipulation; }
+button { -webkit-user-select: none; user-select: none; }
 button[disabled] { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .page { animation: none; } }
 /* #endif */

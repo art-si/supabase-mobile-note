@@ -1,4 +1,5 @@
 /// <reference types="@dcloudio/types" />
+/// <reference lib="es2022.intl" />
 
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'
@@ -7,6 +8,8 @@ declare module '*.vue' {
 }
 
 declare module '*.scss'
+
+declare const __NOTE_VERSION__: string
 
 declare module '*.svg' {
   const url: string

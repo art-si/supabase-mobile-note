@@ -91,7 +91,7 @@ function decline() {
 
 .privacy__policy :deep(h2) {
   margin: 28rpx 0 10rpx;
-  font-size: var(--note-font-headline);
+  font-size: var(--note-font-title3);
   line-height: 1.35;
 }
 

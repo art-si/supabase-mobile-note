@@ -34,8 +34,10 @@ Apple Design 风格的时间轴记事本。骨架来自 `supabase-mobile-tms-dri
 ```bash
 pnpm install
 cp .env.example .env.local   # 填入 VITE_SUPABASE_KEY
-pnpm dev:h5                  # http://localhost:5173
+pnpm dev:h5                  # 打开终端显示的 Local 地址
 ```
+
+H5 不固定端口，占用时自动尝试下一端口。同一电脑同时运行时光记事和钓友集时，使用各项目正常启动命令，保留相同的监听地址 `0.0.0.0`，并按各自终端的实际端口访问；使用手机则打开同一终端列出的 Network 地址。支持环境变量的验收脚本请显式设置 `NOTE_REVIEW_URL`，避免访问到其他应用。
 
 其他命令：
 

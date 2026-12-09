@@ -113,7 +113,7 @@ function insert() {
   flex: 1 1 0;
   min-width: 0;
   min-height: 44px;
-  font-size: inherit;
+  font-size: var(--note-font-input);
   text-align: right;
 }
 
@@ -132,7 +132,7 @@ function insert() {
   box-sizing: border-box;
   width: 100%;
   min-height: 64px;
-  font-size: inherit;
+  font-size: var(--note-font-input);
 }
 
 .record-template__insert {

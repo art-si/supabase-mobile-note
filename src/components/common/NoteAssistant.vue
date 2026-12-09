@@ -287,6 +287,6 @@ function sourceLabel(row: AssistantSource) {
 .note-ai__remove { margin-left: auto; min-width: 44px; }
 .note-ai__source { width: 100%; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: var(--note-radius-sm); background: var(--note-fill-2); }
 .note-ai__source-label { display: block; line-height: 1.6; padding: 2px 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.note-ai__input { width: 100%; box-sizing: border-box; min-height: 48px; padding: var(--note-space-md); border-radius: var(--note-radius-md); background: var(--note-fill-2); color: var(--note-text); font-size: var(--note-font-subhead); line-height: 1.5; }
+.note-ai__input { width: 100%; box-sizing: border-box; min-height: 48px; padding: var(--note-space-md); border-radius: var(--note-radius-md); background: var(--note-fill-2); color: var(--note-text); font-size: var(--note-font-input); line-height: 1.5; }
 .note-ai__input--query { min-height: 72px; }
 </style>
