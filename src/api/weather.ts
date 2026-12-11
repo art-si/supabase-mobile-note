@@ -41,11 +41,19 @@ export async function getWeatherLocation(): Promise<WeatherCity> {
       longitude = position.coords.longitude
     }
     // #endif
+    // #ifdef MP-WEIXIN
+    const fuzzyPosition = await new Promise<{ latitude: number; longitude: number }>((resolve, reject) =>
+      uni.getFuzzyLocation({ type: 'wgs84', success: resolve, fail: reject }))
+    latitude = fuzzyPosition.latitude
+    longitude = fuzzyPosition.longitude
+    // #endif
     // #ifndef H5
+    // #ifndef MP-WEIXIN
     const position = await new Promise<UniApp.GetLocationSuccess>((resolve, reject) =>
       uni.getLocation({ type: 'wgs84', isHighAccuracy: false, success: resolve, fail: reject }))
     latitude = position.latitude
     longitude = position.longitude
+    // #endif
     // #endif
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause)

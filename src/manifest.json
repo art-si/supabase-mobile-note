@@ -15,7 +15,10 @@
     }
   },
   "mp-weixin": {
-    "appid": "",
+    "appid": "wxd07648380262366c",
+    "packOptions": {
+      "ignore": [{ "type": "folder", "value": "static/vendor" }]
+    },
     "setting": {
       "urlCheck": false,
       "es6": true,
@@ -24,9 +27,9 @@
     },
     "usingComponents": true,
     "permission": {
-      "scope.userLocation": { "desc": "根据当前位置展示当天的天气和温度" }
+      "scope.userFuzzyLocation": { "desc": "根据所在地区展示当天的天气和温度" }
     },
-    "requiredPrivateInfos": ["getLocation"],
+    "requiredPrivateInfos": ["getFuzzyLocation"],
     "darkmode": true,
     "themeLocation": "theme.json"
   }

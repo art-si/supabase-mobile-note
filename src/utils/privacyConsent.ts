@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core'
 
 export const privacyPolicyPath = '/pages/privacy/index'
 const consentKey = 'note-privacy-consent'
-const policyVersion = '2026-12-04'
+const policyVersion = '2026-12-11'
 
 export function requiresPrivacyConsent() {
   // #ifdef H5
