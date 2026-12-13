@@ -163,6 +163,10 @@ function startLocalMode() {
   uni.reLaunch({ url: '/pages/timeline/index' })
 }
 
+function clearFocus(field: 'account' | 'password') {
+  if (focusedField.value === field) focusedField.value = ''
+}
+
 async function submit() {
   if (loading.value || closed.value) return
   error.value = ''
@@ -206,7 +210,8 @@ async function submit() {
   <wd-config-provider :theme="themeName">
     <view class="page login-page" :class="[themeClass, { 'note-dark': isDark, 'login-page--import': showImport }]" :style="{ '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px` }">
       <view class="login-backdrop" aria-hidden="true">
-        <image class="login-backdrop__photo" src="/static/login-timeline.webp" mode="aspectFill" alt="" />
+        <image class="login-backdrop__photo" src="/static/login-timeline.jpg" mode="aspectFill" alt="" />
+        <view class="login-backdrop__fade" />
       </view>
       <view class="login-shell">
         <view class="login-header">
@@ -222,7 +227,7 @@ async function submit() {
             <view class="login-field-group">
               <text class="login-field-label">账号</text>
               <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'account' }">
-                <wd-input v-model="account" custom-class="login-input-control" type="text" placeholder="邮箱或手机号" aria-label="邮箱或手机号" autocomplete="username" clearable :focus="focusedField === 'account'" :disabled="loading" @focus="focusedField = 'account'" @blur="focusedField = ''" @confirm="focusedField = 'password'">
+                <wd-input v-model="account" custom-class="login-input-control" type="text" placeholder="邮箱或手机号" aria-label="邮箱或手机号" autocomplete="username" confirm-type="next" clearable :focus="focusedField === 'account'" :disabled="loading" @focus="focusedField = 'account'" @blur="clearFocus('account')" @confirm="focusedField = 'password'">
                   <template #prefix><NoteIcon name="mail" size="36rpx" /></template>
                 </wd-input>
               </view>
@@ -231,14 +236,14 @@ async function submit() {
             <view class="login-field-group">
               <text class="login-field-label">密码</text>
               <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'password' }">
-                <wd-input v-model="password" custom-class="login-input-control" type="safe-password" placeholder="请输入密码" aria-label="密码" autocomplete="current-password" confirm-type="done" show-password :focus="focusedField === 'password'" :disabled="loading" @focus="focusedField = 'password'" @blur="focusedField = ''" @confirm="submit">
+                <wd-input v-model="password" custom-class="login-input-control" type="text" placeholder="请输入密码" aria-label="密码" autocomplete="current-password" confirm-type="done" show-password :focus="focusedField === 'password'" :disabled="loading" @focus="focusedField = 'password'" @blur="clearFocus('password')" @confirm="submit">
                   <template #prefix><NoteIcon name="lock" size="36rpx" /></template>
                 </wd-input>
               </view>
               <text v-if="invalidField === 'password'" class="login-error" role="alert">{{ error }}</text>
             </view>
             <view class="login-remember-row">
-              <wd-checkbox v-model="rememberPassword" class="login-remember-control" type="square" checked-color="var(--note-accent)" :disabled="loading">记住密码</wd-checkbox>
+              <wd-checkbox v-model="rememberPassword" class="login-remember-control" type="circle" checked-color="var(--note-accent)" :disabled="loading">记住密码</wd-checkbox>
               <text class="login-remember__hint">仅在这台设备</text>
             </view>
           </template>
@@ -262,7 +267,8 @@ async function submit() {
           <text v-if="error && !invalidField" class="login-error" role="alert">{{ error }}</text>
           <wd-button v-if="!showImport || (importFailed && !loading)" type="primary" size="large" block class="login-submit" custom-class="login-submit-control"
             :aria-busy="loading" :aria-disabled="loading || closed" :disabled="closed" :loading="loading" @click="submit">{{ buttonLabel }}</wd-button>
-          <button v-if="!showImport || (importFailed && !loading)" class="login-local" :disabled="loading" @tap="startLocalMode">
+          <button v-if="!showImport || (importFailed && !loading)" class="login-local" hover-class="login-local--pressed"
+            :hover-start-time="0" :disabled="loading" @tap="startLocalMode">
             {{ showImport ? '返回本机' : '暂不登录，使用本机' }}
           </button>
           <text v-if="!showImport" class="login-hint">本机笔记只保存在当前设备</text>
@@ -287,7 +293,9 @@ async function submit() {
 }
 .login-backdrop {
   position: absolute;
-  inset: 0 0 auto;
+  top: 0;
+  right: 0;
+  left: 0;
   height: clamp(320px, 57vh, 540px);
   overflow: hidden;
   pointer-events: none;
@@ -296,17 +304,20 @@ async function submit() {
 .login-backdrop__photo {
   --login-photo-offset: 38px;
   position: absolute;
-  inset: calc(-1 * var(--login-photo-offset)) 0 auto auto;
+  top: calc(-1 * var(--login-photo-offset));
+  right: 0;
   width: 100%;
   height: calc(100% + var(--login-photo-offset));
   opacity: .44;
   transition: opacity var(--note-duration) var(--note-ease);
 }
 
-.login-backdrop::after {
-  content: '';
+.login-backdrop__fade {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background:
     linear-gradient(180deg, transparent 20%, var(--note-bg) min(53%, 244px)),
     linear-gradient(96deg, var(--note-bg), var(--note-material-thick) 35%, transparent 78%),
@@ -446,29 +457,41 @@ async function submit() {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   min-height: 44px;
-  padding: 8rpx;
-  margin: var(--note-space-sm) 0 0;
+  padding: var(--note-space-xs) var(--note-space-md);
+  margin: var(--note-space-lg) auto 0;
   border: 0;
   border-radius: var(--note-radius-md);
   background: transparent;
   color: var(--note-accent-text);
   font-size: var(--note-font-subhead);
+  line-height: 1.4;
+  text-align: center;
+  touch-action: manipulation;
 }
 .login-local::after {
   border: 0;
 }
-.login-local:active:not([disabled]) {
-  background: var(--note-fill);
+.login-local:active:not([disabled]),
+.login-local--pressed:not([disabled]) {
+  background: var(--note-accent-soft);
+}
+.login-local:focus-visible {
+  outline: 3px solid rgba(var(--note-accent-rgb), 0.48);
+  outline-offset: 3px;
 }
 .login-hint {
   display: block;
+  margin-top: var(--note-space-xs);
   text-align: center;
   line-height: 1.5;
 }
 .login-privacy {
-  margin-block: var(--note-space-sm) 0;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--note-space-md) auto 0;
   color: var(--note-text-2);
   font-size: var(--note-font-footnote);
   font-weight: 400;

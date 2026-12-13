@@ -24,7 +24,7 @@ An Apple-design timeline notebook. Skeleton ported from `supabase-mobile-tms-dri
 ```bash
 pnpm install
 cp .env.example .env.local   # fill VITE_SUPABASE_KEY
-pnpm dev:h5                  # http://localhost:5173
+pnpm dev:h5                  # open the Local URL printed by the server
 ```
 
 Other commands: `pnpm typecheck`, `pnpm build:h5` (outputs to `docs/`), `pnpm build:mp-weixin`, `pnpm icons:build`, `pnpm font:css`.

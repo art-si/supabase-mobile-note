@@ -1,8 +1,9 @@
 import { defineConfig, type Plugin } from 'vite'
-import getPort, { portNumbers } from 'get-port'
+import getPort from 'get-port'
 import uniPlugin from '@dcloudio/vite-plugin-uni'
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { createServer, type Server as NetServer } from 'node:net'
 import manifest from './src/manifest.json'
 
 const uni = (uniPlugin as unknown as { default?: typeof uniPlugin }).default || uniPlugin
@@ -10,16 +11,57 @@ const noteVersion = process.env.UNI_CUSTOM_SCRIPT === 'harmony-web'
   ? JSON.parse(readFileSync(resolve('harmony/AppScope/app.json5'), 'utf8')).app.versionName as string
   : manifest.versionName
 
-const mobilePortPlugin = (isPreview?: boolean): Plugin => ({
-  name: 'mobile-h5-port',
-  apply: 'serve',
-  async configResolved(config) {
-    const server = isPreview ? config.preview : config.server
-    const start = server.port
-    // Keep Vite's or the caller's starting point; check all local addresses, not just the wildcard bind.
-    if (start && !server.strictPort) server.port = await getPort({ port: start < 1024 ? start : portNumbers(start, 65535) })
+const mobilePortPlugin = (isPreview?: boolean): Plugin => {
+  let reservation: NetServer | undefined
+  const release = () => {
+    const current = reservation
+    reservation = undefined
+    current?.close()
   }
-})
+  const reserve = (port: number) => new Promise<NetServer | undefined>((resolve, reject) => {
+    const server = createServer().unref()
+    server.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE' || error.code === 'EACCES') resolve(undefined)
+      else reject(error)
+    })
+    server.listen({ port, host: '127.0.0.1' }, () => resolve(server))
+  })
+  return {
+    name: 'mobile-h5-port',
+    apply: 'serve',
+    async configResolved(config) {
+      const server = isPreview ? config.preview : config.server
+      const start = server.port
+      if (!start) return
+      let from = start
+      while (from <= 65535) {
+        function* candidates() {
+          for (let port = from; port <= 65535; port++) yield port
+        }
+        const available = await getPort({ port: server.strictPort ? start : candidates() })
+        if (server.strictPort && available !== start) throw new Error(`Port ${start} is already in use`)
+        if (available < from) throw new Error(`No available port at or above ${start}`)
+        // Hold loopback through startup so other Windows apps cannot select the same number.
+        reservation = process.platform === 'win32' ? await reserve(available) : undefined
+        if (process.platform === 'win32' && !reservation) {
+          if (server.strictPort) throw new Error(`Port ${start} is already in use`)
+          from = available + 1
+          continue
+        }
+        server.port = available
+        return
+      }
+      throw new Error(`No available port at or above ${start}`)
+    },
+    configureServer(server) {
+      if (!server.httpServer) return release()
+      server.httpServer.once('listening', release).once('error', release).once('close', release)
+    },
+    configurePreviewServer(server) {
+      server.httpServer.once('listening', release).once('error', release).once('close', release)
+    }
+  }
+}
 
 const h5OutputPlugin = (): Plugin => ({
   name: 'note-h5-output',
