@@ -1,5 +1,7 @@
 # Project Instructions
 
+- This note app has its own established visual style. Preserve its existing visual identity and design language; do not restyle it to match the shared visual style of the other mobile apps unless the user explicitly requests it.
+- Keep `pnpm typecheck` passing. Do not include the unused local `src/_mobile-core` copy in this app's type-check scope; retain the documented Wot UI compiler compatibility setting until the dependency supports the stricter option.
 - Generate an APK only when the user explicitly asks to package/build an APK. Normal fixes and feature work should run source checks without automatically packaging or installing Android builds.
 
 - The permanent brand mark is the original flat blue (`#007AFF`) rounded-square timeline icon: a white vertical line with two nodes and text strokes on the right. Use this identity consistently for the app launcher, splash screen, login page, and favicon. The canonical assets are `src/static/favicon.svg` and `android/app/src/main/res/drawable/note_launcher.xml`. Do not replace it with the teal gradient / centered-node design or another mark unless the user explicitly requests a new identity.
