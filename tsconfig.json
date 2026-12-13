@@ -6,6 +6,8 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "strict": true,
+    // Wot UI ships TypeScript source that does not support this inherited option.
+    "noUncheckedIndexedAccess": false,
     "jsx": "preserve",
     "resolveJsonModule": true,
     "isolatedModules": true,
@@ -17,5 +19,6 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],
+  "exclude": ["src/_mobile-core"]
 }
