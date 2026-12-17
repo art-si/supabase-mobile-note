@@ -228,7 +228,7 @@ async function submit() {
               <text class="login-field-label">账号</text>
               <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'account' }">
                 <wd-input v-model="account" custom-class="login-input-control" type="text" placeholder="邮箱或手机号" aria-label="邮箱或手机号" autocomplete="username" confirm-type="next" clearable :focus="focusedField === 'account'" :disabled="loading" @focus="focusedField = 'account'" @blur="clearFocus('account')" @confirm="focusedField = 'password'">
-                  <template #prefix><NoteIcon name="mail" size="36rpx" /></template>
+                  <template #prefix><NoteIcon name="mail" :size="18" /></template>
                 </wd-input>
               </view>
               <text v-if="invalidField === 'account'" class="login-error" role="alert">{{ error }}</text>
@@ -237,7 +237,7 @@ async function submit() {
               <text class="login-field-label">密码</text>
               <view class="login-input-shell" :class="{ 'login-input-shell--error': invalidField === 'password' }">
                 <wd-input v-model="password" custom-class="login-input-control" type="text" placeholder="请输入密码" aria-label="密码" autocomplete="current-password" confirm-type="done" show-password :focus="focusedField === 'password'" :disabled="loading" @focus="focusedField = 'password'" @blur="clearFocus('password')" @confirm="submit">
-                  <template #prefix><NoteIcon name="lock" size="36rpx" /></template>
+                  <template #prefix><NoteIcon name="lock" :size="18" /></template>
                 </wd-input>
               </view>
               <text v-if="invalidField === 'password'" class="login-error" role="alert">{{ error }}</text>
@@ -398,7 +398,9 @@ async function submit() {
   font-weight: 600;
 }
 .login-input-shell {
-  min-height: 52px;
+  --wot-input-inner-height: max(44px, 1.5em);
+  --wot-input-inner-color: var(--note-text);
+  --wot-input-icon-margin: 0;
   border: 1rpx solid var(--note-separator);
   border-radius: var(--note-radius-md);
   background: var(--note-surface);
@@ -413,12 +415,34 @@ async function submit() {
 }
 :deep(.login-input-control) {
   min-height: 52px;
-  padding: 0 24rpx;
+  padding: 0;
   box-sizing: border-box;
   color: var(--note-text);
   background: transparent;
-  font-size: var(--note-font-body);
 }
+.login-input-shell :deep(.wd-input__inner) {
+  min-width: 0;
+  font-family: system-ui, var(--note-font-family);
+  line-height: normal;
+}
+.login-input-shell :deep(.wd-input__inner:last-child) {
+  margin-right: var(--note-space-md);
+}
+.login-input-shell :deep(.wd-input__prefix),
+.login-input-shell :deep(.wd-input__icon),
+.login-input-shell :deep(.wd-input__clear) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+/* #ifdef H5 */
+.login-input-shell :deep(.uni-input-input:-webkit-autofill) {
+  -webkit-text-fill-color: var(--note-text);
+  box-shadow: inset 0 0 0 100px var(--note-surface);
+}
+/* #endif */
 .login-remember-row {
   display: flex;
   flex-wrap: wrap;

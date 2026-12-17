@@ -6,6 +6,9 @@ const scrollLockOwners = new Set<string>()
 </script>
 
 <script setup lang="ts">
+// #ifdef MP-WEIXIN
+import { useWeixinBackLayer } from '@/vendor/mobile-pro/root-back'
+// #endif
 import { computed, getCurrentInstance, nextTick, onUnmounted, ref, useSlots, watch } from 'vue'
 // #ifdef H5
 import { onActivated, onDeactivated } from 'vue'
@@ -26,6 +29,9 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+// #ifdef MP-WEIXIN
+useWeixinBackLayer(() => props.show, requestClose)
+// #endif
 
 const instance = getCurrentInstance()
 const panelId = `note-sheet-${instance?.uid}`

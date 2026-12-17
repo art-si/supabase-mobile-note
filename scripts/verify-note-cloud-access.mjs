@@ -67,6 +67,20 @@ try {
     const account = page.locator('[aria-label="邮箱或手机号"] input')
     await account.fill('Fixture@Example.Invalid')
     await page.locator('[aria-label="密码"] input').fill('wrong-password')
+    const fields = await page.locator('.login-input-shell').evaluateAll(shells => shells.map(shell => {
+      const center = element => {
+        const rect = element.getBoundingClientRect()
+        return rect.top + rect.height / 2
+      }
+      return [...shell.querySelectorAll('.wd-input__prefix, input, .wd-input__suffix')].map(element => ({
+        offset: Math.abs(center(element) - center(shell)), height: element.getBoundingClientRect().height
+      }))
+    }))
+    assert.equal(fields.length, 2)
+    for (const field of fields) {
+      assert.equal(field.length, 3)
+      assert(field.every(item => item.offset <= 1 && item.height >= 44), 'login text and icons should share a center and a 44px hit area')
+    }
     await submit.click()
     await page.getByText('账号或密码错误', { exact: true }).waitFor().catch(async cause => {
       console.error('Sign-in trace', signIns, errors, await page.locator('.login-error').allTextContents())

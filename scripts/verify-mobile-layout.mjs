@@ -29,10 +29,11 @@ try {
     page.on('pageerror', error => errors.push(error.message))
     page.setDefaultTimeout(8000)
     await page.route('**/rest/v1/rpc/get_note_cloud_access', route => route.fulfill({ json: 'login' }))
-    await page.goto(`${base}/#/pages/editor/index`, { waitUntil: 'networkidle' })
+    await page.goto(`${base}/#/pages/editor/index`, { waitUntil: 'networkidle', timeout: 30000 })
     await page.locator('.editor-toolbar').waitFor()
     await page.evaluate(({ top, bottom, left, right, largeText }) => {
-      const root = document.documentElement.style
+      // The host can refresh the document insets asynchronously during page startup.
+      const root = document.querySelector('.editor-page').style
       for (const [edge, value] of Object.entries({ top, bottom, left, right })) {
         root.setProperty(`--safe-area-inset-${edge}`, `${value}px`)
       }
@@ -56,6 +57,37 @@ try {
     const tools = await page.locator('.editor-toolbar .editor-tool').evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()))
     assert(tools.length >= 4, `${device.name}: toolbar controls did not render`)
     assert(tools.every(box => box.bottom <= device.height - device.bottom + 1), `${device.name}: controls overlap system navigation`)
+    const editor = page.locator('#note-editor .ql-editor')
+    await editor.fill('输入测试')
+    const typingBottom = await page.evaluate(() => {
+      const viewport = window.visualViewport
+      Object.defineProperty(viewport, 'height', { configurable: true, value: innerHeight - Math.min(310, Math.floor(innerHeight * .44)) })
+      viewport.dispatchEvent(new Event('resize'))
+      return viewport.height
+    })
+    await page.waitForFunction(top => Math.abs(document.querySelector('.editor-toolbar').getBoundingClientRect().bottom - top) <= 1, typingBottom)
+    await page.locator('[aria-label="表情"]').tap()
+    await page.locator('.emoji-cell').first().waitFor()
+    await page.evaluate(() => {
+      const viewport = window.visualViewport
+      Reflect.deleteProperty(viewport, 'height')
+      viewport.dispatchEvent(new Event('resize'))
+    })
+    await page.waitForFunction(() => Math.abs(document.querySelector('.editor-toolbar').getBoundingClientRect().bottom - innerHeight) <= 1)
+    const panel = await page.locator('.emoji-panel').boundingBox()
+    const toolbar = await page.locator('.editor-toolbar').boundingBox()
+    assert(panel.y >= bounds.title.bottom && Math.abs(panel.y + panel.height - toolbar.y) < 2, `${device.name}: emoji panel covers title or toolbar`)
+    await page.screenshot({ path: `${output}/${device.name}-emoji.png` })
+    const lastEmoji = page.locator('.emoji-cell').last()
+    await lastEmoji.scrollIntoViewIfNeeded()
+    const last = await lastEmoji.boundingBox()
+    assert(last.y >= panel.y && last.y + last.height <= toolbar.y + 1, `${device.name}: last emoji is clipped`)
+    const glyph = (await lastEmoji.textContent()).trim()
+    await lastEmoji.tap()
+    await page.locator('.editor-emoji').waitFor({ state: 'detached' })
+    await page.waitForFunction(text => document.querySelector('#note-editor .ql-editor').textContent.includes(text), glyph)
+    assert((await editor.textContent()).includes('输入测试'), `${device.name}: original text lost after emoji`)
+    await editor.blur()
     await page.locator('[aria-label="整理标签"]').tap()
     await page.locator('.note-sheet__panel').waitFor()
     await page.locator('.editor-suggestion').first().tap()
@@ -86,7 +118,7 @@ try {
     await page.locator('.note-sheet__panel').waitFor({ state: 'detached' })
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).overflowY), 'hidden', `${device.name}: sheet leaves scroll locked`)
     assert.deepEqual(errors, [], `${device.name}: browser runtime errors`)
-    console.log(`${device.name}: layout and tag sheet passed`)
+    console.log(`${device.name}: layout, keyboard/emoji switching and tag sheet passed`)
     await context.close()
   }
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' })
@@ -130,7 +162,7 @@ try {
     canvas.width = width
     canvas.height = height
     const ctx = canvas.getContext('2d')
-    ctx.fillStyle = '#b6cdbc'
+    ctx.fillStyle = width > height ? '#8caedf' : '#b6cdbc'
     ctx.fillRect(0, 0, width, height)
     return canvas.toDataURL('image/jpeg').split(',')[1]
   }))
@@ -140,7 +172,7 @@ try {
     await album.waitFor()
     const [chooser] = await Promise.all([photoPage.waitForEvent('filechooser'), album.tap()])
     await chooser.setFiles(Array.from({ length: count }, (_, index) => ({
-      name: `photo-${start + index}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(fixtures[index % 2], 'base64')
+      name: `photo-${start + index}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(fixtures[(start + index) % 2], 'base64')
     })))
     await photoPage.locator('.note-sheet__panel').waitFor({ state: 'detached' })
     await photoPage.waitForFunction(expected => document.querySelectorAll('.editor-media__img img').length === expected &&
@@ -188,6 +220,8 @@ try {
       })
     }
     const sample = duringDrag && await duringDrag()
+    // Hold at the boundary before lifting so this measures a drag, not a high-velocity fling.
+    if (harmony && duringDrag) await photoPage.waitForTimeout(160)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     return sample
   }
@@ -212,7 +246,15 @@ try {
     assert.deepEqual(await drag(280, swipeY, -240, 0, position), beforeDrag, `${selector} moved the editor during a left swipe`)
     assert.deepEqual(await drag(40, swipeY, 240, 0, position), beforeDrag, `${selector} moved the editor during a right swipe`)
   }
-  if (harmony) await selectPhotos(photoButton, 1, 8)
+  if (harmony) {
+    // Short content must not expose a second scrollable surface after ArkWeb returns from the picker.
+    for (const [start, delta] of [[490, -250], [240, 250]]) {
+      assert.deepEqual(await drag(290, start, 0, delta, position), beforeDrag, 'single photo moved into blank space')
+      assert.deepEqual(await position(), beforeDrag, 'single photo stayed displaced after release')
+    }
+    await photoPage.screenshot({ path: `${output}/editor-photo-single.png` })
+    await selectPhotos(photoButton, 1, 8)
+  }
   assert.equal(beforeDrag.widthOverflow, 0, 'photos widened the page')
   assert.equal((await position()).widthOverflow, 0, 'multiple photos widened the page')
   assert.deepEqual(await position(), beforeDrag, 'adding more photos moved the editor frame')
@@ -222,16 +264,42 @@ try {
   assert(afterDrag.bodyY > 0 && afterDrag.pageY === 0, 'vertical scrolling must stay within the editor body')
   assert.equal(afterDrag.navY, beforeDrag.navY, 'date header moved with the editor')
   assert.equal(afterDrag.toolbarY, beforeDrag.toolbarY, 'toolbar moved with the editor')
+  if (harmony) {
+    // Scrolling past the last row must keep it above the toolbar, without revealing an empty screen.
+    const body = photoPage.locator('.editor-body')
+    await body.evaluate(el => { el.scrollTop = el.scrollHeight })
+    const bottom = await position()
+    for (const [dx, dy] of [[0, -220], [-190, 0], [190, 0]]) {
+      assert.deepEqual(await drag(dx > 0 ? 70 : 280, 465, dx, dy, position), bottom, 'photo grid moved past its boundary')
+    }
+    const last = await photoPage.locator('.editor-media__item').last().boundingBox()
+    const gap = bottom.toolbarY - (last.y + last.height)
+    assert(gap >= -1 && gap < last.height, `unexpected gap after last photo: ${gap}px`)
+    assert.deepEqual(await frameBounds(), emptyFrame, 'scrolling shifted the editor outside the viewport')
+    console.log('Harmony photos: single-image vertical bounds and nine-image bottom and side bounds passed')
+  }
   await photoPage.screenshot({ path: `${output}/editor-photos-scrolled.png` })
   await photoPage.locator('.editor-media__preview').first().tap()
   const slideFrame = photoPage.locator('uni-swiper .uni-swiper-slide-frame')
   await slideFrame.waitFor()
-  const firstSlideTransform = await slideFrame.evaluate(el => getComputedStyle(el).transform)
+  const firstSlideX = await slideFrame.evaluate(el => el.getBoundingClientRect().left)
   await drag(300, 300, -245, 0)
   await photoPage.waitForFunction(before => {
     const frame = document.querySelector('uni-swiper .uni-swiper-slide-frame')
-    return frame && getComputedStyle(frame).transform !== before
-  }, firstSlideTransform)
+    return frame && Math.abs(frame.getBoundingClientRect().left - before) >= innerWidth - 1
+  }, firstSlideX)
+  await photoPage.screenshot({ path: `${output}/editor-photo-next.png` })
+  await drag(55, 300, 245, 0)
+  await photoPage.waitForFunction(before => {
+    const frame = document.querySelector('uni-swiper .uni-swiper-slide-frame')
+    return frame && Math.abs(frame.getBoundingClientRect().left - before) <= 1
+  }, firstSlideX)
+  await photoPage.screenshot({ path: `${output}/editor-photo-back.png` })
+  await photoPage.touchscreen.tap(180, 300)
+  await slideFrame.waitFor({ state: 'hidden', timeout: 4000 })
+  assert.deepEqual(await frameBounds(), emptyFrame, 'preview changed the editor frame')
+  await photoPage.locator('#note-editor .ql-editor').fill('预览后继续输入')
+  assert.equal(await photoPage.locator('.editor-media__img img').count(), 9, 'photos lost after editing')
   await photoContext.close()
   console.log('photo editor: selection, horizontal swipe, vertical scrolling, and preview swipe passed')
 } finally {

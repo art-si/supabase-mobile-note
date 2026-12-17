@@ -43,7 +43,6 @@
     }
   ],
   "globalStyle": {
-    "navigationBarTitleText": "时光记事",
     // #ifdef MP-WEIXIN
     "navigationBarTextStyle": "@navigationText",
     "navigationBarBackgroundColor": "@background",
@@ -56,8 +55,9 @@
     "navigationBarTextStyle": "black",
     "navigationBarBackgroundColor": "#f2f2f7",
     "backgroundColor": "#f2f2f7",
-    // #endif
     "rpxCalcMaxDeviceWidth": 430,
-    "rpxCalcBaseDeviceWidth": 375
+    "rpxCalcBaseDeviceWidth": 375,
+    // #endif
+    "navigationBarTitleText": "时光记事"
   }
 }

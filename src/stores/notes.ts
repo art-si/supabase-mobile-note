@@ -226,15 +226,27 @@ export const useNotesStore = defineStore('notes', {
       return auth.token
     },
     async resolveImages(notes: Note[]) {
+      const imagePaths = new Set<string>()
+      for (const note of notes) {
+        for (const path of note.images) {
+          if (typeof path === 'string' && path) imagePaths.add(path)
+        }
+      }
+      if (!imagePaths.size) return
       const margin = 60 * 1000
       const now = Date.now()
       const media = getStorageMode() === 'cloud' ? cachedMedia(this.requireUserId()) : {}
-      for (const path of notes.flatMap(note => note.images)) {
+      for (const path of imagePaths) {
         const localPath = path.startsWith('note-local-image://') ? path : media[path] || ''
-        if (localPath) this.imageUrls[path] = { url: await resolveLocalNoteImage(localPath), expiresAt: Number.MAX_SAFE_INTEGER }
+        if (!localPath) continue
+        try {
+          this.imageUrls[path] = { url: await resolveLocalNoteImage(localPath), expiresAt: Number.MAX_SAFE_INTEGER }
+        } catch (error) {
+          console.warn('[notes] cached image unavailable', error)
+        }
       }
       if (getStorageMode() === 'cloud' && !syncState.online) return
-      const paths = [...new Set(notes.flatMap((note) => note.images))].filter((path) => {
+      const paths = [...imagePaths].filter((path) => {
         const cached = this.imageUrls[path]
         return !cached || cached.expiresAt < now + margin
       })

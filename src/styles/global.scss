@@ -1,6 +1,8 @@
 @use '@wot-ui/ui/styles/theme/index.scss' as *;
 @use './presets.scss';
+/* #ifndef MP-WEIXIN */
 @use './font.scss';
+/* #endif */
 @use './tokens.scss' as tokens;
 @use './weixin';
 

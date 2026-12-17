@@ -10,14 +10,21 @@ mkdirSync(output, { recursive: true })
 try {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await context.newPage()
-  await page.route('**/rest/v1/rpc/get_note_cloud_access', route => route.fulfill({ json: 'login' }))
+  let cloudChecks = 0
+  await page.route('**/rest/v1/rpc/get_note_cloud_access', route => {
+    cloudChecks++
+    return route.abort('failed')
+  })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(base)
+  await page.locator('#timeline-empty').waitFor()
   await page.evaluate(() => {
     const now = new Date()
     const image = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#dae8dd"/><circle cx="150" cy="200" r="100" fill="#b6cdbc"/><text x="150" y="205" text-anchor="middle" font-size="24" fill="#263d31">笔记图片</text></svg>')
     const entries = ['散步回来，记录一下今天的心情。', '午饭后走了走。', '读书，喝茶。'].map((content, i) => ({ id: 'review-' + i, content, contentText: content, userId: 'local-device', mood: 'calm', images: i === 1 ? [image] : [], tags: [], createdAt: now.toISOString(), updatedAt: now.toISOString() }))
+    // Older local entries can have usable content but invalid derived fields.
+    Object.assign(entries[0], { contentText: 42, images: [null], tags: [null, '散步'] })
     const yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1)
     entries.push({ ...entries[0], id: 'yesterday', content: '昨天的记录', contentText: '昨天的记录', createdAt: yesterday.toISOString() })
     localStorage.setItem('note-local-entries', JSON.stringify({ type: 'object', data: entries }))
@@ -25,6 +32,8 @@ try {
   await page.reload()
   await page.locator('.tl-entry').first().waitFor()
   assert.equal(await page.locator('.tl-entry').count(), 3)
+  await page.locator('.tl-card__rich').filter({ hasText: '散步回来' }).waitFor()
+  await page.locator('.tl-card__tags').filter({ hasText: '散步' }).waitFor()
   assert.equal(await page.locator('.tl-strip__all').count(), 0)
   assert.equal(await page.locator('.tl-strip__day--today').getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('.tl-card').first().evaluate(e => getComputedStyle(e).boxShadow), 'none')
@@ -41,6 +50,7 @@ try {
   assert.equal(await page.locator('[aria-label="图片识别工具"]').count(), 0)
   await save.click()
   await page.locator('.tl-card__rich').filter({ hasText: '粘贴后直接完成保存' }).waitFor()
+  assert.equal(cloudChecks, 0, 'local startup and editing should work without querying cloud configuration')
   await context.close()
 
   // Configuration failures remain distinguishable and retryable, without touching the server.

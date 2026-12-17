@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
+import { computed, getCurrentInstance, reactive, ref, shallowRef, watch } from 'vue'
 import { onBackPress, onLoad, onUnload } from '@dcloudio/uni-app'
-import { removeLocalNoteImages, saveLocalNoteImage } from '@/api/localNoteImages'
+import { removeLocalNoteImages, resolveLocalNoteImage, saveLocalNoteImage } from '@/api/localNoteImages'
 import NoteRecordTemplate from '@/components/common/NoteRecordTemplate.vue'
 import NoteRecordIcon from '@/components/common/NoteRecordIcon.vue'
 import { recordTemplates, type RecordTemplate } from '@/components/common/recordTemplates'
@@ -123,7 +123,8 @@ const html = ref('')
 const plainText = ref('')
 const textLength = computed(() => plainText.value.length)
 const formats = ref<Record<string, unknown>>({})
-const editorCtx = ref<EditorContext | null>(null)
+// WeChat sends editor commands across its native bridge. Vue proxies cannot be cloned there.
+const editorCtx = shallowRef<EditorContext | null>(null)
 const attachments = ref<Attachment[]>([])
 const emojiOpen = ref(false)
 const keyboardOpen = ref(false)
@@ -180,17 +181,29 @@ const dirty = computed(() => {
   return plainText.value.trim().length > 0 || tags.value.length > 0 || attachments.value.length > 0
 })
 
-const toolbarBottom = computed(() =>
-  `${keyboardOffset.value}px`
-)
 const keyboardOffset = ref(0)
+const toolbarBottom = computed(() => `${emojiOpen.value ? 0 : keyboardOffset.value}px`)
 const editorViewportStyle = ref<Record<string, string>>({})
-const toolbarInset = computed(() => keyboardOpen.value ? '0px' : 'var(--note-inset-bottom)')
+const toolbarInset = computed(() => keyboardOpen.value && !emojiOpen.value ? '0px' : 'var(--note-inset-bottom)')
 const toolbarTopInset = computed(() => `calc(${toolbarBottom.value} + 50px + ${toolbarInset.value})`)
 
+// #ifdef MP-WEIXIN
+// Android WeChat already moves fixed controls when the native editor opens the keyboard.
+let nativeKeyboardResize = false
+try {
+  nativeKeyboardResize = uni.getDeviceInfo?.().platform === 'android'
+} catch (error) {
+  console.warn('[editor] device information unavailable', error)
+}
+// #endif
+
 function onKeyboardHeightChange(result: { height: number }) {
-  keyboardOpen.value = result.height > 0
-  keyboardOffset.value = result.height
+  const height = emojiOpen.value ? 0 : Math.max(0, result.height)
+  keyboardOpen.value = height > 0
+  keyboardOffset.value = height
+  // #ifdef MP-WEIXIN
+  if (nativeKeyboardResize) keyboardOffset.value = 0
+  // #endif
 }
 
 function updateCreatedDate(value: string) {
@@ -235,8 +248,7 @@ onLoad(async (query) => {
   // #ifdef H5
   if (window.NoteHarmony) window.addEventListener('note-camera-unavailable', openCamera)
   // #endif
-  const initialization = storage.initialize()
-  if (storage.mode === 'cloud') await initialization
+  if (storage.mode === 'cloud') await storage.initialize()
   // #ifndef H5
   uni.onKeyboardHeightChange(onKeyboardHeightChange)
   // #endif
@@ -382,7 +394,7 @@ function readQuickPhrases(): string[] {
 }
 
 function persistQuickPhrases() {
-  try { uni.setStorageSync('note-quick-phrases', quickPhrases.value) }
+  try { uni.setStorageSync('note-quick-phrases', [...quickPhrases.value]) }
   catch (error) { console.warn('[editor] phrase write failed', error); uni.showToast({ title: '短语保存失败，请重试', icon: 'none' }) }
 }
 
@@ -473,9 +485,21 @@ function confirmDateTime() {
 
 function hideKeyboard() {
   editorCtx.value?.blur()
+  // #ifdef MP-WEIXIN
+  if (keyboardOpen.value) uni.hideKeyboard()
+  // #endif
+}
+
+function toggleEmoji() {
+  emojiOpen.value = !emojiOpen.value
+  if (!emojiOpen.value) return
+  hideKeyboard()
+  keyboardOpen.value = false
+  keyboardOffset.value = 0
 }
 
 function onEmojiPick(emoji: string) {
+  emojiOpen.value = false
   editorCtx.value?.insertText({ text: emoji })
 }
 
@@ -568,11 +592,18 @@ function addSelectedImages(chosen: ChosenImage[]) {
 async function startUpload(attachment: Attachment) {
   try {
     const objectPath = await saveLocalNoteImage(attachment.localPath)
+    // #ifndef H5
+    // saveFile moves the temporary file. Both the thumbnail and the gallery need its new path.
+    const savedPath = await resolveLocalNoteImage(objectPath)
+    // #endif
     if (disposed || !attachments.value.includes(attachment)) {
       await removeLocalNoteImages([objectPath])
       return
     }
     attachment.objectPath = objectPath
+    // #ifndef H5
+    attachment.localPath = savedPath
+    // #endif
     attachment.status = 'done'
     attachment.progress = 100
   } catch {
@@ -750,7 +781,7 @@ function keepDraftAndExit() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <view class="page editor-page" :class="[themeClass, { 'note-dark': isDark }]" :style="[editorViewportStyle, { '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px`, '--editor-toolbar-top-inset': toolbarTopInset }]">
+    <view class="page editor-page" :class="[themeClass, { 'note-dark': isDark, 'editor-page--emoji': emojiOpen }]" :style="[editorViewportStyle, { '--note-status-inset': `${statusInset}px`, '--note-safe-bottom': `${safeBottom}px`, '--editor-toolbar-top-inset': toolbarTopInset }]">
       <NoteNavBar>
         <template #title>
           <button class="editor-date-title" role="button" tabindex="0" aria-label="修改笔记日期和时间"
@@ -791,6 +822,7 @@ function keepDraftAndExit() {
             placeholder="记录此刻的想法…"
             :read-only="saving || deleting"
             @ready="onEditorReady"
+            @focus="emojiOpen = false"
             @input="onEditorInput"
             @statuschange="onStatusChange"
           />
@@ -910,7 +942,7 @@ function keepDraftAndExit() {
             :aria-pressed="emojiOpen"
             aria-label="表情"
             @mousedown.prevent
-            @tap="emojiOpen = !emojiOpen"
+            @tap="toggleEmoji"
           >
             <NoteIcon name="emoji" size="44rpx" />
           </button>
@@ -938,7 +970,7 @@ function keepDraftAndExit() {
             <NoteIcon name="tag" size="40rpx" />
           </button>
         </view>
-        <button class="editor-tool" aria-label="常用短语" @mousedown.prevent @tap="hideKeyboard(); quickOpen = true"><NoteIcon name="quick" size="40rpx" /></button>
+        <button class="editor-tool" aria-label="常用短语" @mousedown.prevent @tap="hideKeyboard(); emojiOpen = false; quickOpen = true"><NoteIcon name="quick" size="40rpx" /></button>
         <button v-if="aiAvailable && !isEdit" class="editor-tool" aria-label="AI 整理"
           :disabled="attachments.length > 0 || saving" @mousedown.prevent @tap="openAi">
           <NoteIcon name="sparkles" size="40rpx" />
@@ -1647,11 +1679,23 @@ function keepDraftAndExit() {
 .editor-suggestion::after { border: 0; }
 .editor-suggestion:active { color: var(--note-accent-text); background: var(--note-accent-soft); }
 
+.editor-page--emoji {
+  --emoji-height: min(320px, 48vh, calc(100vh - var(--note-nav-height) - var(--editor-toolbar-top-inset) - 48px));
+  /* #ifdef H5 */
+  @supports (height: 100dvh) {
+    --emoji-height: min(320px, 48dvh, calc(100dvh - var(--note-nav-height) - var(--editor-toolbar-top-inset) - 48px));
+  }
+  /* #endif */
+  padding-bottom: calc(var(--editor-toolbar-top-inset) + var(--emoji-height));
+}
+
 .editor-emoji {
   position: fixed;
   left: var(--note-inset-left);
   right: var(--note-inset-right);
   z-index: 36;
+  height: var(--emoji-height);
+  overflow: hidden;
   animation: editor-emoji-in var(--note-duration) var(--note-ease);
 }
 

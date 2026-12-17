@@ -84,7 +84,7 @@ function onPick(emoji: string) {
 .emoji-panel {
   display: flex;
   flex-direction: column;
-  height: min(620rpx, 54dvh);
+  height: var(--emoji-height);
   overflow: hidden;
   overscroll-behavior: contain;
   border-radius: var(--note-radius-xl) var(--note-radius-xl) 0 0;
@@ -160,8 +160,8 @@ function onPick(emoji: string) {
 }
 
 .emoji-panel__body {
-  flex: 1;
-  height: 0;
+  flex: 1 1 0;
+  height: 100%;
   min-height: 0;
   overscroll-behavior: contain;
 }

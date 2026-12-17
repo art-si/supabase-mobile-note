@@ -13,7 +13,13 @@ function chooseDate(field: 'from' | 'to') { dateField.value = field; calendarOpe
 function selectDate(day: string) { if (dateField.value === 'from') from.value = day; else to.value = day }
 const tag = ref(''), from = ref(''), to = ref(''), error = ref('')
 watch(() => props.show, open => { if (open) { tag.value = store.filter.tag; from.value = store.filter.from; to.value = store.filter.to } })
-const tags = computed(() => [...new Set([...store.notes, ...store.dayNotes].flatMap(note => note.tags))].sort())
+const tags = computed(() => {
+  const values = new Set<string>()
+  for (const note of [...store.notes, ...store.dayNotes]) {
+    for (const item of note.tags) values.add(item)
+  }
+  return [...values].sort()
+})
 async function apply(reset = false) {
   error.value = ''
   if (!reset && from.value && to.value && from.value > to.value) { error.value = '结束日期应晚于或等于开始日期'; return }

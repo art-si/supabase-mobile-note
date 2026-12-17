@@ -7,6 +7,10 @@ import { dayKey } from '@/utils/format'
 const STORAGE_KEY = 'note-local-entries'
 const PAGE_SIZE = 20
 
+function readStrings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.length > 0) : []
+}
+
 function readRows(): Note[] {
   let value: unknown = uni.getStorageSync(STORAGE_KEY)
   if (typeof value === 'string') {
@@ -24,11 +28,11 @@ function readRows(): Note[] {
   }).map((row) => ({
     ...row,
     userId: 'local-device',
-    contentText: row.contentText || htmlToPlainText(row.content),
+    contentText: typeof row.contentText === 'string' && row.contentText ? row.contentText : htmlToPlainText(row.content),
     mood: row.mood || 'calm',
-    images: Array.isArray(row.images) ? row.images : [],
-    tags: Array.isArray(row.tags) ? row.tags : [],
-    updatedAt: row.updatedAt || row.createdAt
+    images: readStrings(row.images),
+    tags: readStrings(row.tags),
+    updatedAt: typeof row.updatedAt === 'string' && row.updatedAt ? row.updatedAt : row.createdAt
   }))
 }
 

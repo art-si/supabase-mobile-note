@@ -55,6 +55,8 @@ export async function captureTimelinePage(): Promise<string> {
 // #endif
 
 // #ifdef MP-WEIXIN
+import { getNoteWindowInfo } from './systemInsets'
+
 /** The native component reads the same page nodes and their measured styles. */
 export async function captureMiniTimelinePage(): Promise<string> {
   const deadline = Date.now() + 30_000
@@ -83,7 +85,8 @@ export async function captureMiniTimelinePage(): Promise<string> {
   if (!screenshot || typeof screenshot !== 'object' || !('draw' in screenshot) || typeof screenshot.draw !== 'function'
     || !('toTempFilePath' in screenshot) || typeof screenshot.toTempFilePath !== 'function'
     || !('setData' in screenshot) || typeof screenshot.setData !== 'function') throw new Error('页面尚未准备好，请稍后重试')
-  const scale = Math.min(1, 8192 / (height * uni.getSystemInfoSync().pixelRatio))
+  const pixelRatio = getNoteWindowInfo()?.pixelRatio || 1
+  const scale = Math.min(1, 8192 / (height * pixelRatio))
   const setData = screenshot.setData.bind(screenshot)
   await new Promise<void>(resolve => setData({ scale }, resolve))
   await screenshot.draw()

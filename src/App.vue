@@ -47,8 +47,8 @@ function ensureSession() {
 
   startupPromise = (async () => {
     const storage = useStorageModeStore()
-    const initialization = storage.initialize()
-    if (storage.mode === 'cloud') await initialization
+    if (storage.mode !== 'cloud') return
+    await storage.initialize()
     const auth = useAuthStore()
     if (await auth.ensureValidSession() && storage.mode === 'cloud')
       await auth.requireCloudAccess()

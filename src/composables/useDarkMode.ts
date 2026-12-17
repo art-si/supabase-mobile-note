@@ -6,7 +6,14 @@ function detectDark(): boolean {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   // #endif
   // #ifndef H5
-  return uni.getSystemInfoSync().theme === 'dark'
+  try {
+    const host = uni.getAppBaseInfo?.() ?? uni.getSystemInfoSync()
+    return (host?.hostTheme ?? host?.theme) === 'dark'
+  } catch (error) {
+    // The app registers before the first page. An unavailable theme must not stop registration.
+    console.warn('[theme] initial appearance unavailable', error)
+    return false
+  }
   // #endif
 }
 
@@ -22,9 +29,13 @@ function listenSystemAppearance() {
   })
   // #endif
   // #ifdef MP-WEIXIN
-  uni.onThemeChange?.((result: { theme: string }) => {
-    systemDark.value = result.theme === 'dark'
-  })
+  try {
+    uni.onThemeChange?.((result: { theme: string }) => {
+      systemDark.value = result.theme === 'dark'
+    })
+  } catch (error) {
+    console.warn('[theme] system appearance listener unavailable', error)
+  }
   // #endif
 }
 

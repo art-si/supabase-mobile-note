@@ -2,9 +2,11 @@ import { defineConfig, type Plugin } from 'vite'
 import getPort from 'get-port'
 import uniPlugin from '@dcloudio/vite-plugin-uni'
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { createServer, type Server as NetServer } from 'node:net'
 import manifest from './src/manifest.json'
+import { weixinPageBack } from './scripts/vendor/mobile-page-back.mjs'
 
 const uni = (uniPlugin as unknown as { default?: typeof uniPlugin }).default || uniPlugin
 const noteVersion = process.env.UNI_CUSTOM_SCRIPT === 'harmony-web'
@@ -90,11 +92,34 @@ const miniScreenshotPlugin = () => ({
     const target = resolve(outputOptions.dir, 'wxcomponents/wxml2canvas')
     cpSync(resolve('node_modules/wxml2canvas-2d/miniprogram_dist'), target, { recursive: true })
     cpSync(resolve('node_modules/wxml2canvas-2d/LICENSE'), resolve(target, 'LICENSE'))
+
+    // wxml2canvas 1.3.8 reads device metrics when the home page registers, before any export.
+    const constants = resolve(target, 'constants.js')
+    const source = readFileSync(constants, 'utf8')
+    const original = 'wx.getSystemInfoSync()'
+    if (!source.includes(original)) throw new Error('Recheck wxml2canvas device metrics after dependency update')
+    writeFileSync(constants, source.replace(original, `(() => {
+  const read = method => {
+    try { return method && method.call(wx) || {} }
+    catch (error) { console.warn('wxml2canvas device metrics unavailable', error); return {} }
+  }
+  const { platform } = read(wx.getDeviceInfo)
+  const { pixelRatio, windowWidth } = read(wx.getWindowInfo)
+  const legacy = platform && pixelRatio && windowWidth ? {} : read(wx.getSystemInfoSync)
+  return {
+    platform: platform || legacy.platform || '',
+    pixelRatio: pixelRatio || legacy.pixelRatio || 1,
+    windowWidth: windowWidth || legacy.windowWidth || 375
+  }
+})()`))
   }
 })
 
 export default defineConfig(({ isPreview }) => ({
   define: { __NOTE_VERSION__: JSON.stringify(noteVersion) },
+  // Uni preserves symlinks. Resolve Pinia from Note so its private dependencies
+  // also come from Note's lockfile when the workbench builds this checkout.
+  resolve: { alias: { pinia: dirname(createRequire(import.meta.url).resolve('pinia/package.json')) } },
   // 使用相对资源路径，兼容 https://<user>.github.io/<repository>/ 形式的 GitHub Pages。
   base: process.env.UNI_PLATFORM === 'h5' ? './' : '/',
   server: {
@@ -117,5 +142,8 @@ export default defineConfig(({ isPreview }) => ({
       }
     }
   },
-  plugins: [uni(), mobilePortPlugin(isPreview), h5OutputPlugin(), miniScreenshotPlugin()]
+  plugins: [
+    process.env.UNI_PLATFORM === 'mp-weixin' && weixinPageBack(resolve('src'), '@/vendor/mobile-pro/root-back'),
+    uni(), mobilePortPlugin(isPreview), h5OutputPlugin(), miniScreenshotPlugin()
+  ]
 }))

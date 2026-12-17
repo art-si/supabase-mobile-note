@@ -167,8 +167,7 @@ onLoad(async () => {
     uni.reLaunch({ url: privacyPolicyPath })
     return
   }
-  const initialization = storage.initialize()
-  if (storage.mode === 'cloud') await initialization
+  if (storage.mode === 'cloud') await storage.initialize()
   const valid = await auth.ensureValidSession()
   if (!valid) return
   try {
@@ -621,7 +620,7 @@ function previewNoteImage(note: Note, index: number) {
 
       <NoteTabBar id="timeline-tabbar" class="wxml2canvas-item" data-component="true" active="timeline" />
       <!-- #ifdef MP-WEIXIN -->
-      <wxml2canvas id="timeline-screenshot" container-class="tl-page" />
+      <wxml2canvas v-if="capturing" id="timeline-screenshot" container-class="tl-page" />
       <!-- #endif -->
     </view>
   </wd-config-provider>
