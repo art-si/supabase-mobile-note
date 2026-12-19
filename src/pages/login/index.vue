@@ -12,7 +12,7 @@ import { privacyPolicyPath, requiresPrivacyConsent, showPrivacyPolicy } from '@/
 // #ifdef H5
 import brandMarkAsset from '@/static/favicon.svg'
 // #endif
-let brandMark = '/static/favicon.svg'
+let brandMark = '/static/brand/app-mark.png'
 // #ifdef H5
 brandMark = brandMarkAsset
 // #endif

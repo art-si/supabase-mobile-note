@@ -49,7 +49,9 @@ async function exportImage() {
       if (!current()) throw new Error('页面已切换，请重新导出')
       urls.set(path, { ...store.imageUrls[path]! })
       // #ifdef MP-WEIXIN
-      store.imageUrls[path] = { url: info.path, expiresAt: Number.MAX_SAFE_INTEGER }
+      // getImageInfo drops the leading slash for images bundled in the mini program.
+      const url = source.startsWith('/') && !source.startsWith('//') ? source : info.path || source
+      store.imageUrls[path] = { url, expiresAt: Number.MAX_SAFE_INTEGER }
       // #endif
     }
     if (!current()) throw new Error('页面已切换，请重新导出')

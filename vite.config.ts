@@ -116,7 +116,13 @@ const miniScreenshotPlugin = () => ({
 })
 
 export default defineConfig(({ isPreview }) => ({
-  define: { __NOTE_VERSION__: JSON.stringify(noteVersion) },
+  define: {
+    __NOTE_VERSION__: JSON.stringify(noteVersion),
+    // WeChat's filesystem cannot read packaged fonts for the native screenshot canvas.
+    __NOTE_EXPORT_FONT__: JSON.stringify(process.env.UNI_PLATFORM === 'mp-weixin'
+      ? readFileSync(resolve('src/static/icons/note-icons.ttf'), 'base64')
+      : '')
+  },
   // Uni preserves symlinks. Resolve Pinia from Note so its private dependencies
   // also come from Note's lockfile when the workbench builds this checkout.
   resolve: { alias: { pinia: dirname(createRequire(import.meta.url).resolve('pinia/package.json')) } },

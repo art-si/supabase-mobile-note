@@ -17,7 +17,7 @@ try {
     save('note-appearance', 'light')
     save('note-weather', '{}')
   })
-  await page.goto('http://localhost:5173')
+  await page.goto(process.env.NOTE_REVIEW_URL || 'http://localhost:5173')
   await page.locator('.tl-strip').waitFor()
   await page.evaluate(async () => {
     const { saveLocalNoteImage } = await import('/src/api/localNoteImages.ts')

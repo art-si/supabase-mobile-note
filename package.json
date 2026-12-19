@@ -12,6 +12,7 @@
     "build:harmony": "pnpm harmony:sync && cd harmony && hvigorw --mode module -p module=entry@default assembleHap",
     "build:mp-weixin": "uni build -p mp-weixin",
     "typecheck": "vue-tsc --noEmit --pretty false",
+    "brand:build": "node scripts/build-brand.mjs",
     "icons:build": "node scripts/build-icons.mjs",
     "font:css": "node scripts/build-ui-font-css.mjs"
   },

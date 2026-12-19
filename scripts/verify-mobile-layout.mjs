@@ -190,6 +190,30 @@ try {
   assert.equal(await photoPage.locator('#note-editor .ql-editor:focus').count(), 0, 'photo picker restored the editor focus')
 
   if (harmony) {
+    // nova 13: the Web view is 741 CSS px high, but a one-photo capture spans about 921 px.
+    await photoPage.setViewportSize({ width: 361, height: 921 })
+    for (const top of [0, 180]) {
+      await photoPage.evaluate(offsetTop => {
+        const viewport = window.visualViewport
+        Object.defineProperties(viewport, {
+          height: { configurable: true, value: 741 },
+          offsetTop: { configurable: true, value: offsetTop }
+        })
+        viewport.dispatchEvent(new Event('resize'))
+        viewport.dispatchEvent(new Event('scroll'))
+      }, top)
+      const nav = await photoPage.locator('.note-navbar').boundingBox()
+      const toolbar = await photoPage.locator('.editor-toolbar').boundingBox()
+      const body = photoPage.locator('.editor-body')
+      assert(Math.abs(nav.y - top) <= 1, 'photo picker moved the back button above the visible area')
+      assert(Math.abs(toolbar.y + toolbar.height - top - 741) <= 1, 'photo picker pushed the toolbar below the visible area')
+      assert.equal(await body.evaluate(el => el.scrollHeight - el.clientHeight), 0, 'a single photo created empty scroll space')
+    }
+    await photoPage.evaluate(() => {
+      for (const key of ['height', 'offsetTop']) Reflect.deleteProperty(window.visualViewport, key)
+      window.visualViewport.dispatchEvent(new Event('resize'))
+    })
+    await photoPage.setViewportSize({ width: 375, height: 640 })
     // Simulate ArkWeb returning a narrower, horizontally offset visual viewport with stale keyboard geometry.
     await photoPage.evaluate(() => {
       const viewport = window.visualViewport

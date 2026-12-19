@@ -461,6 +461,11 @@ function previewNoteImage(note: Note, index: number) {
               </button>
             </view>
           </scroll-view>
+          <!-- #ifdef MP-WEIXIN -->
+          <!-- The canvas renderer draws children outside the scroll-view's clip. -->
+          <view v-if="capturing" class="tl-strip__mask wxml2canvas-item" />
+          <view v-if="capturing" class="tl-strip__mask tl-strip__mask--end wxml2canvas-item" />
+          <!-- #endif -->
         </view>
 
         <view v-if="store.keyword" class="tl-filter wxml2canvas-item">
@@ -651,6 +656,10 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-page--capturing {
+  /* #ifdef MP-WEIXIN */
+  --note-inset-top: var(--note-space-sm);
+  --note-inset-bottom: 0px;
+  /* #endif */
   position: relative;
   .tl-nav, .tl-searchbar { position: absolute; }
   :deep(.note-tabbar) { position: absolute; }
@@ -702,7 +711,7 @@ function previewNoteImage(note: Note, index: number) {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--note-text);
-  font-size: clamp(12px, 3.5vw, 14px);
+  font-size: clamp(13px, 4vw, 17px);
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: var(--note-track-title);
@@ -801,11 +810,32 @@ function previewNoteImage(note: Note, index: number) {
 }
 
 .tl-strip {
+  --tl-days: 7;
+  position: relative;
   display: flex;
   align-items: stretch;
-  gap: 12rpx;
   padding: 0 var(--tl-gutter) 24rpx;
 }
+
+@media (max-width: 371px) {
+  .tl-strip { --tl-days: 6; }
+}
+@media (max-width: 323px) {
+  .tl-strip { --tl-days: 5; }
+}
+
+/* #ifdef MP-WEIXIN */
+.tl-strip__mask {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--tl-gutter);
+  background: var(--note-surface);
+  pointer-events: none;
+}
+.tl-strip__mask--end { left: auto; right: 0; }
+/* #endif */
 
 .tl-strip__scroll {
   flex: 1;
@@ -815,8 +845,7 @@ function previewNoteImage(note: Note, index: number) {
 
 .tl-strip__track {
   display: inline-flex;
-  gap: 8rpx;
-  padding-right: 8rpx;
+  gap: var(--note-space-xs);
 }
 
 .tl-strip__day {
@@ -826,8 +855,8 @@ function previewNoteImage(note: Note, index: number) {
   align-items: center;
   justify-content: center;
   gap: 4rpx;
-  width: 88rpx;
-  height: max(88rpx, 44px);
+  width: clamp(44px, calc((100vw - var(--note-inset-left) - var(--note-inset-right) - 2 * var(--tl-gutter) + var(--note-space-xs)) / var(--tl-days) - var(--note-space-xs)), 64px);
+  height: max(88rpx, 48px);
   min-width: 44px;
   margin: 0;
   padding: 0;
@@ -990,10 +1019,10 @@ function previewNoteImage(note: Note, index: number) {
 .tl-entry {
   position: relative;
   display: grid;
-  grid-template-columns: 96rpx minmax(0, 1fr);
-  column-gap: 16rpx;
+  grid-template-columns: max(46px, 96rpx) minmax(0, 1fr);
+  column-gap: var(--note-space-md);
   align-items: start;
-  padding-bottom: 16rpx;
+  padding-bottom: var(--note-space-lg);
   min-height: 92rpx;
 }
 .tl-entry__rail {
@@ -1003,7 +1032,10 @@ function previewNoteImage(note: Note, index: number) {
   align-self: stretch;
 }
 .tl-entry__line {
-  flex: 1; width: 3rpx; margin: 6px 0 -8rpx; background: var(--note-accent);
+  flex: 1;
+  width: 2px;
+  margin: 6px 0 calc(6px - var(--note-space-lg));
+  background: rgba(var(--note-accent-rgb), 0.32);
 }
 .tl-entry:last-child .tl-entry__line {
   display: none;
@@ -1011,7 +1043,10 @@ function previewNoteImage(note: Note, index: number) {
 .tl-entry__time {
   display: grid; place-items: center; align-self: stretch; min-height: 1.8em; padding: 0 2rpx; border-radius: 12rpx;
   font-size: var(--note-font-subhead); line-height: 1;
-  font-variant-numeric: tabular-nums; color: var(--note-text); background: var(--note-fill);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--note-accent-text);
+  background: rgba(var(--note-accent-rgb), 0.08);
 }
 .tl-entry__time > text { text-box: trim-both cap alphabetic; }
 .tl-card {
@@ -1050,8 +1085,8 @@ function previewNoteImage(note: Note, index: number) {
 }
 .tl-card__rich {
   color: var(--note-text);
-  font-size: var(--note-font-body);
-  line-height: 1.45;
+  font-size: max(15px, var(--note-font-body));
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
@@ -1076,7 +1111,7 @@ function previewNoteImage(note: Note, index: number) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--note-space-sm);
-  margin-top: var(--note-space-md);
+  margin-top: var(--note-space-sm);
 }
 
 .tl-media--single {
@@ -1102,6 +1137,7 @@ function previewNoteImage(note: Note, index: number) {
   display: block;
   width: 100%;
   height: auto;
+  border-radius: var(--note-radius-md);
 }
 
 .tl-media__placeholder {

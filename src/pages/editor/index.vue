@@ -227,13 +227,21 @@ function syncKeyboardHeight() {
   const viewport = window.visualViewport
   if (!viewport) return
   // #ifdef HARMONY_SHELL
-  // ArkWeb can move the visual viewport independently of the fixed layout after a system picker.
-  editorViewportStyle.value['--editor-viewport-left'] = `${viewport.offsetLeft}px`
-  editorViewportStyle.value['--editor-viewport-width'] = `${viewport.width}px`
+  // After a system picker ArkWeb can pan a layout taller than the visible Web view.
+  if (viewport.width > 0 && viewport.height > 0) {
+    editorViewportStyle.value = {
+      '--editor-viewport-left': `${viewport.offsetLeft}px`,
+      '--editor-viewport-top': `${viewport.offsetTop}px`,
+      '--editor-viewport-width': `${viewport.width}px`,
+      '--editor-viewport-height': `${viewport.height}px`
+    }
+  }
   // #endif
   const editing = document.activeElement?.matches('#note-editor [contenteditable="true"]') ?? false
   const keyboard = measureKeyboard(editing)
+  // #ifndef HARMONY_SHELL
   keyboardOffset.value = keyboard.open ? keyboard.bottom : 0
+  // #endif
   keyboardOpen.value = keyboard.open
 }
 
@@ -1211,14 +1219,28 @@ function keepDraftAndExit() {
 /* #endif */
 
 /* #ifdef HARMONY_SHELL */
+:global(html:has(.editor-page)) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .editor-page {
-  // Keep the fixed header, toolbar and sheets in the same visible frame as the editor body.
+  top: var(--editor-viewport-top, 0px);
   left: var(--editor-viewport-left, 0px);
   right: auto;
+  bottom: auto;
   width: var(--editor-viewport-width, 100%);
+  height: var(--editor-viewport-height, 100%);
+  max-height: 100dvh;
   box-sizing: border-box;
   contain: paint;
   touch-action: pan-y;
+}
+
+// The editor already follows the visible viewport, including the keyboard.
+.editor-page :deep(.note-sheet) {
+  top: 0;
+  bottom: 0;
 }
 /* #endif */
 

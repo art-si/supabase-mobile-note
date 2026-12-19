@@ -9,6 +9,12 @@ const styles = readFileSync(resolve(root, 'app.wxss'), 'utf8')
 assert.doesNotMatch(styles, /data:font\/woff2;base64/)
 assert.match(styles, /data:font\/ttf;base64/)
 
+// WeChat denies FileSystemManager.readFile on packaged assets at export time.
+const capture = readFileSync(resolve(root, 'utils/timelineScreenshot.js'), 'utf8')
+const font = readFileSync(new URL('../src/static/icons/note-icons.ttf', import.meta.url))
+assert.ok(capture.includes(font.toString('base64')), 'The native canvas must load the bundled icon font inline')
+assert.doesNotMatch(capture, /static\/icons\/note-icons\.ttf|getFileSystemManager\(\)\.readFile/)
+
 // The native screenshot component evaluates its constants during home-page registration.
 const source = readFileSync(resolve(root, 'wxcomponents/wxml2canvas/constants.js'), 'utf8')
 const code = ts.transpileModule(source, {

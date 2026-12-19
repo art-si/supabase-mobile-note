@@ -10,6 +10,7 @@ declare module '*.vue' {
 declare module '*.scss'
 
 declare const __NOTE_VERSION__: string
+declare const __NOTE_EXPORT_FONT__: string
 
 declare module '*.svg' {
   const url: string

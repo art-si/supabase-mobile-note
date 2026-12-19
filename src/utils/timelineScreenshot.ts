@@ -70,14 +70,14 @@ export async function captureMiniTimelinePage(): Promise<string> {
     if (Date.now() > deadline) throw new Error('有图片未能加载，请刷新后重新导出')
     await new Promise(resolve => setTimeout(resolve, 100))
   }
-  const font = await new Promise<string>((resolve, reject) => uni.getFileSystemManager().readFile({
-    filePath: 'static/icons/note-icons.ttf', encoding: 'base64',
-    success: result => resolve(String(result.data)), fail: reject
-  }))
   const fontOptions = {
-    scopes: ['native'], family: 'Note Icons', source: `url("data:font/ttf;base64,${font}")`
+    scopes: ['native'], family: 'Note Icons', source: `url("data:font/ttf;base64,${__NOTE_EXPORT_FONT__}")`
   }
-  await new Promise<void>((resolve, reject) => uni.loadFontFace({ ...fontOptions, success: () => resolve(), fail: reject }))
+  await new Promise<void>((resolve, reject) => uni.loadFontFace({
+    ...fontOptions,
+    success: () => resolve(),
+    fail: () => reject(new Error('长图图标加载失败，请重新打开小程序后再试'))
+  }))
   const pages = getCurrentPages()
   const page = pages[pages.length - 1]
   if (!page || !('selectComponent' in page) || typeof page.selectComponent !== 'function') throw new Error('页面尚未准备好，请稍后重试')
@@ -89,7 +89,13 @@ export async function captureMiniTimelinePage(): Promise<string> {
   const scale = Math.min(1, 8192 / (height * pixelRatio))
   const setData = screenshot.setData.bind(screenshot)
   await new Promise<void>(resolve => setData({ scale }, resolve))
-  await screenshot.draw()
-  return String(await screenshot.toTempFilePath())
+  try {
+    await screenshot.draw()
+    const path: unknown = await screenshot.toTempFilePath()
+    if (typeof path === 'string' && path) return path
+  } catch (cause) {
+    console.warn('[notes] canvas export failed', cause)
+  }
+  throw new Error('长图绘制失败，请稍后重试')
 }
 // #endif

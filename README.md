@@ -45,9 +45,19 @@ H5 不固定端口，占用时自动尝试下一端口。同一电脑同时运�
 pnpm typecheck        # vue-tsc 类型检查
 pnpm build:h5         # 产物输出到 docs/（GitHub Pages 约定）
 pnpm build:mp-weixin  # 微信小程序（需先在 manifest.json 填 appid）
+pnpm brand:build      # 从时间轴 SVG 生成安卓、鸿蒙、微信和工作台图标
 pnpm icons:build      # 重新生成图标字体
 pnpm font:css         # 重新生成内嵌 UI 字体 CSS
 ```
+
+### 应用图标
+
+网页启动页和登录页直接使用 `src/static/favicon.svg`。保留底板的 `id="tile"`，修改源图后执行 `pnpm brand:build`。脚本使用 Playwright，可通过 `NOTE_BROWSER_EXECUTABLE` 指定 Chrome。
+
+- Android 的桌面图标由同一次生成写入 `android/app/src/main/res/drawable-nodpi/`。新版系统使用前景和背景两层，旧版系统使用合成图。
+- 鸿蒙桌面图标的前景、背景和启动图会同步生成到 `harmony/AppScope/resources/base/media/`。构建时执行 `pnpm harmony:sync` 同步内置网页。
+- 微信小程序登录页使用 `src/static/brand/app-mark.png`。移动端工作台使用同一张图片上传后的地址，在系统参数 `mobile.workspace_icons` 中更新 `note` 的 `iconUrl`。
+- `brand/app-icon.png` 为 1024 × 1024 的完整方图，用于微信公众平台的小程序头像和应用市场图标。发布前核对两个平台的展示图片。
 
 ### 鸿蒙手机和平板
 
