@@ -1,3 +1,4 @@
+import { LocationError, locationFailure } from '@/vendor/mobile-pro/location-error'
 import { request } from './supabase'
 
 export interface WeatherCity {
@@ -22,6 +23,7 @@ export async function getWeatherLocation(): Promise<WeatherCity> {
   let longitude: number
   try {
     // #ifdef H5
+    const options = { enableHighAccuracy: false, timeout: 12000, maximumAge: 30 * 60_000 }
     const { Capacitor } = await import('@capacitor/core')
     if (Capacitor.isNativePlatform()) {
       const { Geolocation } = await import('@capacitor/geolocation')
@@ -29,14 +31,14 @@ export async function getWeatherLocation(): Promise<WeatherCity> {
       if (permission.coarseLocation === 'prompt' || permission.coarseLocation === 'prompt-with-rationale') {
         permission = await Geolocation.requestPermissions({ permissions: ['coarseLocation'] })
       }
-      if (permission.coarseLocation !== 'granted') throw new Error('LOCATION_DENIED')
-      const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 12000, maximumAge: 30 * 60_000 })
+      if (permission.coarseLocation !== 'granted') throw new LocationError('LOCATION_DENIED')
+      const position = await Geolocation.getCurrentPosition(options)
       latitude = position.coords.latitude
       longitude = position.coords.longitude
     } else {
-      if (!navigator.geolocation) throw new Error('LOCATION_UNAVAILABLE')
+      if (!navigator.geolocation) throw new LocationError('LOCATION_UNAVAILABLE')
       const position = await new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 12000, maximumAge: 30 * 60_000 }))
+        navigator.geolocation.getCurrentPosition(resolve, reject, options))
       latitude = position.coords.latitude
       longitude = position.coords.longitude
     }
@@ -56,9 +58,7 @@ export async function getWeatherLocation(): Promise<WeatherCity> {
     // #endif
     // #endif
   } catch (cause) {
-    const message = cause instanceof Error ? cause.message : String(cause)
-    const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined
-    if (code === 1 || code === 'OS-PLUG-GLOC-0003' || /denied|auth deny|authorize.*fail/i.test(message)) {
+    if (locationFailure(cause) === 'denied') {
       throw new Error('未开启定位，请在浏览器或系统设置允许定位后重试')
     }
     throw new Error('暂时无法定位，请开启设备定位后重试，或手动选择城市')

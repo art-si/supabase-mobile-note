@@ -1,8 +1,9 @@
+import { readRecordPages } from '@/vendor/mobile-pro/record-pages'
+import { NOTE_PAGE_SIZE as PAGE_SIZE } from './types'
 import { buildQuery, keysToCamel, request, restPath } from './supabase'
 import type { Note, NoteDraft } from './types'
 import { dayKey, dayRange } from '@/utils/format'
 
-const PAGE_SIZE = 20
 
 export interface NoteListResult {
   notes: Note[]
@@ -15,19 +16,15 @@ export async function listNotesForImport(token: string, userId: string, dates: s
   const uniqueDates = [...new Set(dates)]
   const uniqueIds = [...new Set(ids)]
   const batchSize = 30
-  const pageSize = 200
   for (let start = 0; start < Math.max(uniqueDates.length, uniqueIds.length); start += batchSize) {
     const dateBatch = uniqueDates.slice(start, start + batchSize)
     const idBatch = uniqueIds.slice(start, start + batchSize)
     const filters = [dateBatch.length ? `created_at.in.(${dateBatch.join(',')})` : '', idBatch.length ? `id.in.(${idBatch.join(',')})` : ''].filter(Boolean)
-    for (let offset = 0; ; offset += pageSize) {
-      const rows = await request<unknown[]>(restPath('notes', buildQuery({
-        select: '*', user_id: `eq.${userId}`, or: `(${filters.join(',')})`,
-        order: 'id.asc', limit: pageSize, offset
-      })), { token })
-      notes.push(...keysToCamel<Note[]>(rows))
-      if (rows.length < pageSize) break
-    }
+    const rows = await readRecordPages((offset, limit) => request(restPath('notes', buildQuery({
+      select: '*', user_id: `eq.${userId}`, or: `(${filters.join(',')})`,
+      order: 'id.asc', limit, offset
+    })), { token }), '待导入笔记')
+    notes.push(...keysToCamel<Note[]>(rows))
   }
   return [...new Map(notes.map(note => [note.id, note])).values()]
 }
@@ -115,22 +112,15 @@ export async function deleteNote(token: string, userId: string, id: string): Pro
   if (deleted.length !== 1) throw new Error('未能删除笔记，请核对云端授权或刷新后重试')
 }
 
+function notesInRange<T>(token: string, userId: string, range: { from: string; to: string }, select: string) {
+  return readRecordPages<T>((offset, limit) => request(restPath('notes', buildQuery({
+    select, user_id: `eq.${userId}`, order: 'created_at.desc,id.desc',
+    and: `(created_at.gte.${range.from},created_at.lt.${range.to})`, limit, offset
+  })), { token }), '笔记')
+}
+
 export async function listNotesByDay(token: string, userId: string, day: string): Promise<Note[]> {
-  const { from, to } = dayRange(day)
-  const rows = await request<unknown[]>(
-    restPath(
-      'notes',
-      buildQuery({
-        select: '*',
-        user_id: `eq.${userId}`,
-        order: 'created_at.desc,id.desc',
-        and: `(created_at.gte.${from},created_at.lt.${to})`,
-        limit: 500
-      })
-    ),
-    { token }
-  )
-  return keysToCamel<Note[]>(rows)
+  return keysToCamel<Note[]>(await notesInRange(token, userId, dayRange(day), '*'))
 }
 
 export async function listDayCounts(
@@ -138,19 +128,7 @@ export async function listDayCounts(
   userId: string,
   range: { from: string; to: string }
 ): Promise<Record<string, number>> {
-  const rows = await request<Array<{ created_at: string }>>(
-    restPath(
-      'notes',
-      buildQuery({
-        select: 'created_at',
-        user_id: `eq.${userId}`,
-        and: `(created_at.gte.${range.from},created_at.lt.${range.to})`,
-        order: 'created_at.asc',
-        limit: 1000
-      })
-    ),
-    { token }
-  )
+  const rows = await notesInRange<{ created_at: string }>(token, userId, range, 'id,created_at')
   const counts: Record<string, number> = {}
   for (const row of rows) {
     const key = dayKey(row.created_at)

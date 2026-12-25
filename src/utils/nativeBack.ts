@@ -1,4 +1,4 @@
-import { bindWebViewBackReset, confirmRootBack, resetRootBack } from '@/vendor/mobile-pro/root-back'
+import { closeImagePreview, bindWebViewBackReset, confirmRootBack, resetRootBack } from '@/vendor/mobile-pro/root-back'
 
 /** Native back closes the current overlay or page before offering to exit. */
 export function createNativeBackHandler(exitApp: () => Promise<void> | void) {
@@ -8,10 +8,7 @@ export function createNativeBackHandler(exitApp: () => Promise<void> | void) {
     if (handling) return
     handling = true
     try {
-      const closedPreview = await new Promise<boolean>(resolve => uni.closePreviewImage({
-        success: () => resolve(true),
-        fail: () => resolve(false)
-      }))
+      const closedPreview = await closeImagePreview()
       if (closedPreview) { resetRootBack(); return }
       if (document.querySelector('.note-sheet__scrim--on')) {
         resetRootBack()

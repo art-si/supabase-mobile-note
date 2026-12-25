@@ -1,4 +1,7 @@
+import { useStorageModeStore } from '@/stores/storageMode'
+import { normalizeSession } from '@/vendor/mobile-pro/supabase-rest'
 import { syncState } from '@/api/notes'
+import { createSessionTask, exchangeRefresh, needsRefresh, RefreshGrantError } from '@/vendor/mobile-pro/session-snapshot'
 import { defineStore } from 'pinia'
 import { accountPasswordLogin, refreshToken, signOut } from '@/api/supabase'
 import { fetchCloudStorageAccess } from '@/api/storageConfig'
@@ -10,7 +13,8 @@ const STORAGE_KEY = 'note-session'
 const LOGIN_URL = '/pages/login/index'
 const LOGIN_ROUTE = 'pages/login/index'
 
-let refreshSessionPromise: Promise<void> | null = null
+const renew = createSessionTask<void>()
+let revision = 0
 let accessCheck: { token: string; result: Promise<void> } | null = null
 export const CLOUD_ACCESS_DENIED = '当前账号未获云端存储授权，请联系管理员，或继续使用本机存储。'
 
@@ -35,14 +39,6 @@ function tokenExpiry(token: string): number | undefined {
   } catch { /* Opaque tokens use the session metadata. Server authentication remains authoritative. */ }
 }
 
-function normalizeSession(session: Session | null) {
-  if (!session) return null
-  if (!session.expires_at && session.expires_in) {
-    session.expires_at = Math.floor(Date.now() / 1000) + session.expires_in
-  }
-  return session
-}
-
 function isLoginPage() {
   const pages = getCurrentPages()
   return pages[pages.length - 1]?.route === LOGIN_ROUTE
@@ -65,6 +61,7 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     token: (state) => state.session?.access_token || '',
     user: (state) => state.session?.user || null,
+    canUseCloud: (state) => useStorageModeStore().mode === 'cloud' && Boolean(state.session?.access_token && state.cloudAccessGranted),
     isLoggedIn: (state) => Boolean(state.session?.access_token)
   },
   actions: {
@@ -99,6 +96,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     clearSession(redirect = false) {
+      revision++
       this.session = null
       this.profile = null
       this.cloudAccessDenied = false
@@ -115,7 +113,7 @@ export const useAuthStore = defineStore('auth', {
         return false
       }
       const expiresAt = tokenExpiry(this.token) ?? this.session?.expires_at
-      if (expiresAt && expiresAt * 1000 - Date.now() >= 180_000) return true
+      if (!needsRefresh(expiresAt)) return true
 
       try {
         await this.refreshSession(redirect)
@@ -125,7 +123,10 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     async login(account: string, password: string) {
-      this.session = normalizeSession(await accountPasswordLogin(account.trim(), password))
+      const expected = ++revision
+      const next = await accountPasswordLogin(account.trim(), password)
+      if (revision !== expected) throw new Error('登录状态已变更，请重新登录')
+      this.session = normalizeSession(next)
       this.profile = null
       this.cloudAccessDenied = false
       this.cloudAccessGranted = false
@@ -166,30 +167,26 @@ export const useAuthStore = defineStore('auth', {
       return result
     },
     async refreshSession(redirect = true) {
-      if (refreshSessionPromise) return refreshSessionPromise
-
       if (!this.session?.refresh_token) {
         this.clearSession(redirect)
         throw new Error('登录已过期，请重新登录')
       }
 
       const currentRefreshToken = this.session.refresh_token
-      refreshSessionPromise = (async () => {
+      const expected = revision
+      return renew(expected, async () => {
         try {
-          const nextSession = normalizeSession(await refreshToken(currentRefreshToken))
+          const nextSession = normalizeSession(await exchangeRefresh(currentRefreshToken, refreshToken))
           if (!nextSession?.access_token) throw new Error('登录已过期，请重新登录')
-          if (!this.session || this.session.refresh_token !== currentRefreshToken) return
+          if (revision !== expected || this.session?.refresh_token !== currentRefreshToken) return
+          if (nextSession.user?.id !== this.session.user.id) throw new Error('账号已变更，请重新登录')
           this.session = nextSession
           this.persist()
         } catch (error) {
-          if (!(error instanceof Error) || !/网络|超时/.test(error.message)) this.clearSession(redirect)
+          if (revision === expected && error instanceof RefreshGrantError && error.rejected) this.clearSession(redirect)
           throw error
-        } finally {
-          refreshSessionPromise = null
         }
-      })()
-
-      return refreshSessionPromise
+      })
     },
     async logout() {
       if (this.session?.access_token) {

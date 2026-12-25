@@ -1,13 +1,11 @@
 import { computed } from 'vue'
 import { requestNoteAssistant } from '@/api/noteAssistant'
 import { useAuthStore } from '@/stores/auth'
-import { useStorageModeStore } from '@/stores/storageMode'
 import { getStorageMode } from '@/utils/storageMode'
 
 export function useNoteAssistant() {
   const auth = useAuthStore()
-  const storage = useStorageModeStore()
-  const available = computed(() => storage.mode === 'cloud' && auth.isLoggedIn && auth.cloudAccessGranted)
+  const available = computed(() => auth.canUseCloud)
 
   async function cloudToken() {
     if (!available.value || getStorageMode() !== 'cloud') throw new Error('请在已授权的云端模式使用 AI')

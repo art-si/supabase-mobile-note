@@ -55,6 +55,9 @@ export async function backupCloudNotes(
     assertActive()
     const page = await listCloudBackupPage(token, user, cursor, PAGE_SIZE)
     assertActive()
+    if (!page.length) return progress
+    const next = page[page.length - 1]?.id
+    if (!next || next <= cursor) throw new Error('云端记录未能完整读取，请重试')
     for (const note of page) {
       const id = `cloud-backup-${user}-${note.id}`
       const previous = local.get(id)
@@ -100,9 +103,6 @@ export async function backupCloudNotes(
       progress.images = progress.image = 0
       report()
     }
-    if (page.length < PAGE_SIZE) return progress
-    const next = page[page.length - 1]?.id
-    if (!next || next === cursor) throw new Error('云端记录未能完整读取，请重试')
     cursor = next
   }
 }

@@ -1,4 +1,4 @@
-/// <reference types="vite/client" />
+import { TimelineSaveError } from '@/api/timelineError'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { nextTick } from 'vue'
@@ -97,19 +97,21 @@ export const useNotesStore = defineStore('notes', {
     async exportSnapshot(): Promise<Note[]> {
       const mode = getStorageMode()
       const userId = mode === 'cloud' ? this.requireUserId() : ''
-      if (mode === 'cloud' && !syncState.online) throw new Error('请联网后导出，确保记录和图片完整')
+      if (mode === 'cloud' && !syncState.online) throw new TimelineSaveError('请联网后导出，确保记录和图片完整')
       const options = this.selectedDay
         ? { from: this.selectedDay, to: this.selectedDay }
         : { keyword: this.keyword, ...this.filter }
       const notes = new Map<string, Note>()
-      for (let offset = 0; ; offset += 20) {
+      for (let offset = 0; ; ) {
         const token = mode === 'cloud' ? await this.requireToken() : ''
-        if (getStorageMode() !== mode || mode === 'cloud' && this.requireUserId() !== userId) throw new Error('账号已切换，请重新导出')
+        if (getStorageMode() !== mode || mode === 'cloud' && this.requireUserId() !== userId) throw new TimelineSaveError('账号已切换，请重新导出')
         const page = mode === 'local' ? listLocalNotes({ ...options, offset })
           : await listNotes(token, userId, { ...options, offset })
-        if (getStorageMode() !== mode || mode === 'cloud' && this.requireUserId() !== userId) throw new Error('账号已切换，请重新导出')
+        if (getStorageMode() !== mode || mode === 'cloud' && this.requireUserId() !== userId) throw new TimelineSaveError('账号已切换，请重新导出')
         for (const note of page.notes) notes.set(note.id, note)
         if (!page.hasMore) break
+        if (!page.notes.length) throw new TimelineSaveError('笔记分页未推进，请重新导出')
+        offset += page.notes.length
       }
       return [...notes.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
     },

@@ -1,3 +1,4 @@
+import { NOTE_PAGE_SIZE as PAGE_SIZE } from './types'
 import { archiveLocal } from './notes'
 import type { Note, NoteDraft } from './types'
 import type { NoteListResult } from './notes'
@@ -5,7 +6,6 @@ import { htmlToPlainText } from '@/utils/richText'
 import { dayKey } from '@/utils/format'
 
 const STORAGE_KEY = 'note-local-entries'
-const PAGE_SIZE = 20
 
 function readStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.length > 0) : []

@@ -1,3 +1,4 @@
+import { runtimeFailure } from '@/vendor/mobile-pro/runtime-failure'
 import { ApiRequestError, SUPABASE_KEY, SUPABASE_URL, removeStorageObjects, request } from './supabase'
 import { removeLocalNoteImages, resolveLocalNoteImage, saveLocalNoteImage } from './localNoteImages'
 import { isLocalStorageMode } from '@/utils/storageMode'
@@ -14,7 +15,7 @@ export interface ChosenImage {
 
 export type ImageSource = 'album' | 'camera'
 type WechatChooseMediaResult = { tempFiles: Array<{ tempFilePath: string; size?: number }> }
-type WechatApiError = { errMsg?: string }
+type WechatApiError = { errMsg?: string; errCode?: number }
 
 declare const wx: {
   chooseMedia(options: {
@@ -30,6 +31,10 @@ declare const wx: {
 // 与 driver 端一致的选图链路：微信用 chooseMedia，其余平台用 chooseImage，取消视为空选择。
 export function chooseNoteImages(count: number, source: ImageSource): Promise<ChosenImage[]> {
   return new Promise<ChosenImage[]>((resolve, reject) => {
+    function fail(error: WechatApiError) {
+      if (runtimeFailure(error) === 'cancel') resolve([])
+      else reject(new Error('选择图片失败，请检查相册权限'))
+    }
     // #ifdef MP-WEIXIN
     wx.chooseMedia({
       count,
@@ -39,13 +44,7 @@ export function chooseNoteImages(count: number, source: ImageSource): Promise<Ch
       success(result) {
         resolve(result.tempFiles.map((file) => ({ path: file.tempFilePath, size: file.size || 0 })))
       },
-      fail(error) {
-        if (error.errMsg?.includes('cancel')) {
-          resolve([])
-          return
-        }
-        reject(new Error(error.errMsg || '选择图片失败'))
-      }
+      fail
     })
     // #endif
 
@@ -63,13 +62,7 @@ export function chooseNoteImages(count: number, source: ImageSource): Promise<Ch
         const paths = result.tempFilePaths
         resolve((Array.isArray(paths) ? paths : paths ? [paths] : []).map((path) => ({ path, size: 0 })))
       },
-      fail(error) {
-        if (error.errMsg?.includes('cancel')) {
-          resolve([])
-          return
-        }
-        reject(new Error(error.errMsg || '选择图片失败'))
-      }
+      fail
     })
     // #endif
   })

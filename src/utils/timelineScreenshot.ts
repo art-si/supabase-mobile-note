@@ -1,13 +1,14 @@
+import { TimelineSaveError } from '@/api/timelineError'
 // #ifdef H5
 /** Capture the rendered page, including its off-screen content, without a second poster layout. */
 export async function captureTimelinePage(): Promise<string> {
   const page = document.querySelector<HTMLElement>('.tl-page')
-  if (!page) throw new Error('页面尚未准备好，请稍后重试')
+  if (!page) throw new TimelineSaveError('页面尚未准备好，请稍后重试')
   await document.fonts.ready
   await Promise.all(Array.from(page.querySelectorAll('img')).map(async image => {
     image.loading = 'eager'
     try { await image.decode() }
-    catch { throw new Error('有图片未能加载，请刷新后重新导出') }
+    catch { throw new TimelineSaveError('有图片未能加载，请刷新后重新导出') }
   }))
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
   const stripOffsets = Array.from(page.querySelectorAll('.tl-strip .uni-scroll-view')).map(node => node.scrollLeft)
@@ -46,9 +47,9 @@ export async function captureTimelinePage(): Promise<string> {
     }
   })
   try {
-    if (resourceError) throw new Error('有图片未能加载，请刷新后重新导出')
+    if (resourceError) throw new TimelineSaveError('有图片未能加载，请刷新后重新导出')
     const result = canvas.toDataURL('image/png')
-    if (result === 'data:,') throw new Error('长图生成失败，请重试')
+    if (result === 'data:,') throw new TimelineSaveError('长图生成失败，请重试')
     return result
   } finally { canvas.width = canvas.height = 0 }
 }
@@ -64,10 +65,10 @@ export async function captureMiniTimelinePage(): Promise<string> {
   while (true) {
     const rect = await new Promise<UniApp.NodeInfo | null>(resolve => uni.createSelectorQuery().select('.tl-page')
       .fields({ size: true, dataset: true }, result => resolve(Array.isArray(result) ? null : result)).exec())
-    if (!rect?.height) throw new Error('页面尚未准备好，请稍后重试')
+    if (!rect?.height) throw new TimelineSaveError('页面尚未准备好，请稍后重试')
     height = rect.height
     if (rect.dataset?.exportReady) break
-    if (Date.now() > deadline) throw new Error('有图片未能加载，请刷新后重新导出')
+    if (Date.now() > deadline) throw new TimelineSaveError('有图片未能加载，请刷新后重新导出')
     await new Promise(resolve => setTimeout(resolve, 100))
   }
   const fontOptions = {
@@ -76,15 +77,15 @@ export async function captureMiniTimelinePage(): Promise<string> {
   await new Promise<void>((resolve, reject) => uni.loadFontFace({
     ...fontOptions,
     success: () => resolve(),
-    fail: () => reject(new Error('长图图标加载失败，请重新打开小程序后再试'))
+    fail: () => reject(new TimelineSaveError('长图图标加载失败，请重新打开小程序后再试'))
   }))
   const pages = getCurrentPages()
   const page = pages[pages.length - 1]
-  if (!page || !('selectComponent' in page) || typeof page.selectComponent !== 'function') throw new Error('页面尚未准备好，请稍后重试')
+  if (!page || !('selectComponent' in page) || typeof page.selectComponent !== 'function') throw new TimelineSaveError('页面尚未准备好，请稍后重试')
   const screenshot: unknown = page.selectComponent('#timeline-screenshot')
   if (!screenshot || typeof screenshot !== 'object' || !('draw' in screenshot) || typeof screenshot.draw !== 'function'
     || !('toTempFilePath' in screenshot) || typeof screenshot.toTempFilePath !== 'function'
-    || !('setData' in screenshot) || typeof screenshot.setData !== 'function') throw new Error('页面尚未准备好，请稍后重试')
+    || !('setData' in screenshot) || typeof screenshot.setData !== 'function') throw new TimelineSaveError('页面尚未准备好，请稍后重试')
   const pixelRatio = getNoteWindowInfo()?.pixelRatio || 1
   const scale = Math.min(1, 8192 / (height * pixelRatio))
   const setData = screenshot.setData.bind(screenshot)
@@ -96,6 +97,6 @@ export async function captureMiniTimelinePage(): Promise<string> {
   } catch (cause) {
     console.warn('[notes] canvas export failed', cause)
   }
-  throw new Error('长图绘制失败，请稍后重试')
+  throw new TimelineSaveError('长图绘制失败，请稍后重试')
 }
 // #endif

@@ -16,7 +16,7 @@ type Fields = Record<string, unknown>
 
 class Failure extends Error {
   readonly status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
+  constructor(status: number, readonly code: string, message: string) { super(message); this.status = status }
 }
 
 function object(value: unknown): Fields {
@@ -74,11 +74,11 @@ function reserve(user: string) {
   const now = Date.now()
   if (requests.size >= 1024) {
     for (const [id, entry] of requests) if (now - entry.since >= 60_000) requests.delete(id)
-    if (requests.size >= 1024 && !requests.has(user)) throw new Failure(429, '请求较多，请稍后再试')
+    if (requests.size >= 1024 && !requests.has(user)) throw new Failure(429, 'RATE_LIMITED', '请求较多，请稍后再试')
   }
   const entry = requests.get(user)
   if (!entry || now - entry.since >= 60_000) requests.set(user, { since: now, count: 1 })
-  else if (entry.count >= 8) throw new Failure(429, '操作过于频繁，请稍后再试')
+  else if (entry.count >= 8) throw new Failure(429, 'RATE_LIMITED', '操作过于频繁，请稍后再试')
   else entry.count++
 }
 
@@ -103,7 +103,7 @@ function parseCompletion(payload: unknown, field: string): Fields {
       if (Object.hasOwn(parsed, field)) return parsed
     } catch { /* try the next JSON candidate */ }
   }
-  throw new Failure(502, 'AI 返回的格式不完整，请重试')
+  throw new Failure(502, 'NOTE_PROVIDER_FAILED', 'AI 返回的格式不完整，请重试')
 }
 
 async function generate(env: Env, field: string, instruction: string, input: unknown): Promise<Fields> {
@@ -112,7 +112,7 @@ async function generate(env: Env, field: string, instruction: string, input: unk
   const base = env(`${prefix}_BASE_URL`)?.trim()
   const apiKey = env(`${prefix}_API_KEY`)?.trim()
   const model = env('NOTE_AI_MODEL')?.trim() || (override ? undefined : env('AI_MODEL')?.trim())
-  if (!apiKey || !model || !base || !base.startsWith('https://')) throw new Failure(503, '笔记 AI 服务暂未配置')
+  if (!apiKey || !model || !base || !base.startsWith('https://')) throw new Failure(503, 'NOTE_UNAVAILABLE', '笔记 AI 服务暂未配置')
   try {
     const response = await fetch(`${base.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
@@ -129,44 +129,44 @@ async function generate(env: Env, field: string, instruction: string, input: unk
     })
     if (!response.ok) {
       console.warn('[note-assistant] provider status', response.status)
-      throw new Failure(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI 服务繁忙，请稍后再试' : 'AI 服务暂时不可用，请稍后再试')
+      throw new Failure(response.status === 429 ? 429 : 502, response.status === 429 ? 'RATE_LIMITED' : 'NOTE_PROVIDER_FAILED', response.status === 429 ? 'AI 服务繁忙，请稍后再试' : 'AI 服务暂时不可用，请稍后再试')
     }
     return parseCompletion(await response.json(), field)
   } catch (error) {
     if (error instanceof Failure) throw error
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       console.warn('[note-assistant] provider timed out')
-      throw new Failure(504, 'AI 响应超时，请稍后再试')
+      throw new Failure(504, 'NOTE_TIMEOUT', 'AI 响应超时，请稍后再试')
     }
     console.warn('[note-assistant] provider request or decoding failed', error instanceof Error ? error.name : 'unknown')
-    throw new Failure(502, 'AI 未能完成，请稍后再试')
+    throw new Failure(502, 'NOTE_PROVIDER_FAILED', 'AI 未能完成，请稍后再试')
   }
 }
 
 export async function handleNoteAssistant(req: Request, env: Env): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers })
   try {
-    if (req.method !== 'POST') throw new Failure(405, '请求方式无效')
+    if (req.method !== 'POST') throw new Failure(405, 'METHOD_NOT_ALLOWED', '请求方式无效')
     const authorization = req.headers.get('Authorization')
-    if (!authorization?.startsWith('Bearer ')) throw new Failure(401, '请登录云端后再使用 AI')
+    if (!authorization?.startsWith('Bearer ')) throw new Failure(401, 'AUTH_REQUIRED', '请登录云端后再使用 AI')
     const url = env('SUPABASE_URL')
     const key = env('SUPABASE_ANON_KEY') || req.headers.get('apikey')
-    if (!url || !key) throw new Failure(503, '云端服务暂不可用')
+    if (!url || !key) throw new Failure(503, 'NOTE_UNAVAILABLE', '云端服务暂不可用')
     const auth = { Authorization: authorization, apikey: key }
     const call = (path: string) => fetch(`${url}${path}`, { headers: auth, signal: AbortSignal.timeout(7_000) })
     const session = await call('/auth/v1/user')
-    if (!session.ok) throw new Failure(401, '请重新登录云端后再使用 AI')
+    if (!session.ok) throw new Failure(401, 'AUTH_REQUIRED', '请重新登录云端后再使用 AI')
     const userId = string(object(await session.json()).id, 80)
-    if (!userId) throw new Failure(401, '请重新登录云端后再使用 AI')
+    if (!userId) throw new Failure(401, 'AUTH_REQUIRED', '请重新登录云端后再使用 AI')
     const access = await call('/rest/v1/rpc/get_note_cloud_access')
-    if (!access.ok) throw new Failure(503, '暂时无法核实云端权限，请重试')
-    if (await access.json() !== 'allowed') throw new Failure(403, '当前账号未获云端笔记授权')
+    if (!access.ok) throw new Failure(503, 'NOTE_UNAVAILABLE', '暂时无法核实云端权限，请重试')
+    if (await access.json() !== 'allowed') throw new Failure(403, 'NOTE_FORBIDDEN', '当前账号未获云端笔记授权')
 
-    if (Number(req.headers.get('content-length')) > 20_000) throw new Failure(413, '输入太长，请缩短后再试')
+    if (Number(req.headers.get('content-length')) > 20_000) throw new Failure(413, 'INPUT_TOO_LONG', '输入太长，请缩短后再试')
     const raw = await req.text()
-    if (raw.length > 14_000) throw new Failure(413, '输入太长，请缩短后再试')
+    if (raw.length > 14_000) throw new Failure(413, 'INPUT_TOO_LONG', '输入太长，请缩短后再试')
     let input: Fields
-    try { input = object(JSON.parse(raw)) } catch { throw new Failure(400, '请求格式无效') }
+    try { input = object(JSON.parse(raw)) } catch { throw new Failure(400, 'INVALID_INPUT', '请求格式无效') }
     const offset = typeof input.offset === 'number' && Number.isInteger(input.offset) && Math.abs(input.offset) <= 840 ? input.offset : 0
     const zone = timezone(input.timezone)
     const today = displayDay(offset)
@@ -175,7 +175,7 @@ export async function handleNoteAssistant(req: Request, env: Env): Promise<Respo
       params.set('user_id', `eq.${userId}`)
       params.set('order', 'created_at.desc,id.desc')
       const response = await call(`/rest/v1/notes?${params}`)
-      if (!response.ok) throw new Failure(502, '读取云端笔记失败，请重试')
+      if (!response.ok) throw new Failure(502, 'NOTE_PROVIDER_FAILED', '读取云端笔记失败，请重试')
       return await response.json()
     }
     const range = (start: string, end: string, limit: number) => {
@@ -188,7 +188,7 @@ export async function handleNoteAssistant(req: Request, env: Env): Promise<Respo
     if (input.action === 'split') {
       const text = string(input.text, 5000)
       const base = date(input.day)
-      if (!text || !base) throw new Failure(400, '请先输入要整理的文字')
+      if (!text || !base) throw new Failure(400, 'INVALID_INPUT', '请先输入要整理的文字')
       reserve(userId)
       const output = await generate(env, 'entries', '把笔记拆成最多 8 条独立事件，保留原文事实和数量，不添加推断。只使用明确的时间；同一事件不要重复。相对日期以 today 为准，未写日期使用 day，未写时间填 null，不要补猜。格式：{"entries":[{"text":"记录","day":"YYYY-MM-DD","time":"HH:mm 或 null"}]}', { text, day: base, today })
       const entries = (Array.isArray(output.entries) ? output.entries : []).slice(0, 8).flatMap(item => {
@@ -197,11 +197,11 @@ export async function handleNoteAssistant(req: Request, env: Env): Promise<Respo
         const time = typeof row.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.time) ? row.time : null
         return content ? [{ id: crypto.randomUUID(), text: content, day: date(row.day) || base, time }] : []
       })
-      if (!entries.length) throw new Failure(422, '没能拆分出记录，请补充内容后再试')
+      if (!entries.length) throw new Failure(422, 'NOTE_UNPROCESSABLE', '没能拆分出记录，请补充内容后再试')
       result = { entries }
     } else if (input.action === 'summary') {
       const day = date(input.day)
-      if (!day) throw new Failure(400, '请选择要回顾的日期')
+      if (!day) throw new Failure(400, 'INVALID_INPUT', '请选择要回顾的日期')
       reserve(userId)
       const rows = await readNotes(range(day, day, MAX_NOTES + 1))
       const truncated = rows.length > MAX_NOTES
@@ -220,12 +220,12 @@ export async function handleNoteAssistant(req: Request, env: Env): Promise<Respo
             : []
           return text && sources.length ? [{ text, sources: sources.map(i => notes[i - 1]) }] : []
         })
-        if (!highlights.length) throw new Failure(502, 'AI 未能生成有原文依据的小结，请重试')
+        if (!highlights.length) throw new Failure(502, 'NOTE_PROVIDER_FAILED', 'AI 未能生成有原文依据的小结，请重试')
         result = { count: notes.length, truncated, highlights }
       }
     } else if (input.action === 'search') {
       const question = string(input.text, 160)
-      if (!question) throw new Failure(400, '请输入要查找的内容')
+      if (!question) throw new Failure(400, 'INVALID_INPUT', '请输入要查找的内容')
       reserve(userId)
       const output = await generate(env, 'terms', '把笔记搜索问题转成日期范围和最多 5 个同一主题的查询词（包含常见近义词）。本周从周一开始。未指定日期则两个日期填 null；某一天两日期相同。不要在关键词里放日期、疑问词。只有明确日期范围时允许关键词为空，无法理解时全空。格式：{"from":null,"to":null,"terms":["关键词"]}', { question, today })
       const from = date(output.from)
@@ -233,16 +233,16 @@ export async function handleNoteAssistant(req: Request, env: Env): Promise<Respo
       const terms = Array.isArray(output.terms)
         ? [...new Set(output.terms.map(value => string(value, 24).replace(/[^\p{L}\p{N}\p{M} ]/gu, '').trim()).filter(Boolean))].slice(0, 5)
         : []
-      if ((!from && !to && !terms.length) || (from && to && from > to)) throw new Failure(422, '请换一种说法，例如“上周的辅食记录”')
+      if ((!from && !to && !terms.length) || (from && to && from > to)) throw new Failure(422, 'NOTE_UNPROCESSABLE', '请换一种说法，例如“上周的辅食记录”')
       const params = range(from, to, MAX_RESULTS + 1)
       if (terms.length) params.set('or', `(${terms.flatMap(term => [`content_text.ilike.*${term}*`, `tags.cs.{"${term}"}`]).join(',')})`)
       const rows = await readNotes(params)
       result = { rows: rows.slice(0, MAX_RESULTS), truncated: rows.length > MAX_RESULTS }
-    } else throw new Failure(400, '不支持此操作')
+    } else throw new Failure(400, 'INVALID_INPUT', '不支持此操作')
     return Response.json(result, { headers })
   } catch (error) {
-    if (error instanceof Failure) return Response.json({ message: error.message }, { status: error.status, headers })
+    if (error instanceof Failure) return Response.json({ code: error.code, message: error.message }, { status: error.status, headers })
     console.warn('[note-assistant] request failed')
-    return Response.json({ message: '云端服务暂时不可用，请稍后再试' }, { status: 503, headers })
+    return Response.json({ code: 'NOTE_UNAVAILABLE', message: '云端服务暂时不可用，请稍后再试' }, { status: 503, headers })
   }
 }

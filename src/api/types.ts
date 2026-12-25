@@ -17,6 +17,8 @@ export interface Session {
 
 export type NoteMood = 'calm' | 'happy' | 'focused' | 'tired' | 'inspired' | 'memorial'
 
+export const NOTE_PAGE_SIZE = 20
+
 export interface Note {
   id: string
   userId: string

@@ -4,7 +4,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import NoteIcon from '@/components/common/NoteIcon.vue'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
-import { CLOUD_ACCESS_DENIED, useAuthStore } from '@/stores/auth'
+import { useAuthStore } from '@/stores/auth'
 import { useNotesStore, type LocalImportProgress } from '@/stores/notes'
 import { useStorageModeStore } from '@/stores/storageMode'
 import { getSystemInsets } from '@/utils/systemInsets'
@@ -197,7 +197,7 @@ async function submit() {
     await finishCloudEntry()
   } catch (loginError) {
     importFailed.value = importing.value && !auth.cloudAccessDenied && auth.isLoggedIn
-    if (loginError instanceof Error && loginError.message === CLOUD_ACCESS_DENIED) stage.value = 'login'
+    if (auth.cloudAccessDenied) stage.value = 'login'
     error.value = getUserFacingErrorMessage(loginError, '登录失败，请稍后重试')
   } finally {
     loading.value = false

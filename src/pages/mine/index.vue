@@ -39,7 +39,7 @@ const backupDone = ref(false)
 const backupError = ref('')
 const emptyBackup = (): BackupProgress => ({ copied: 0, updated: 0, existing: 0, image: 0, images: 0 })
 const backupProgress = ref(emptyBackup())
-const canBackup = computed(() => storage.mode === 'cloud' && auth.isLoggedIn && auth.cloudAccessGranted)
+const canBackup = computed(() => auth.canUseCloud)
 
 const account = computed(() => {
   const user = auth.user

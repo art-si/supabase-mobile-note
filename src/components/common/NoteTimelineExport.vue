@@ -35,18 +35,18 @@ async function exportImage() {
   try {
     uni.showLoading({ title: '正在读取全部记录', mask: true })
     const notes = await store.exportSnapshot()
-    if (!current()) throw new Error('页面已切换，请重新导出')
+    if (!current()) throw new TimelineSaveError('页面已切换，请重新导出')
     await store.resolveImages(notes)
     for (const path of new Set(notes.flatMap(note => note.images))) {
       const source = store.imageUrl(path)
-      if (!source) throw new Error('有图片未能加载，请刷新后重新导出')
+      if (!source) throw new TimelineSaveError('有图片未能加载，请刷新后重新导出')
       // Preflight every photo; a failed photo must not silently become a blank export.
       const info = await new Promise<UniApp.GetImageInfoSuccessData>((resolve, reject) => uni.getImageInfo({
         src: source, success: resolve,
-        fail: cause => { console.warn('[notes] export image unreadable', cause); reject(new Error('有图片无法读取，请刷新后重新导出')) }
+        fail: cause => { console.warn('[notes] export image unreadable', cause); reject(new TimelineSaveError('有图片无法读取，请刷新后重新导出')) }
       }))
-      if (!info.width || !info.height) throw new Error('有图片无法读取，请刷新后重新导出')
-      if (!current()) throw new Error('页面已切换，请重新导出')
+      if (!info.width || !info.height) throw new TimelineSaveError('有图片无法读取，请刷新后重新导出')
+      if (!current()) throw new TimelineSaveError('页面已切换，请重新导出')
       urls.set(path, { ...store.imageUrls[path]! })
       // #ifdef MP-WEIXIN
       // getImageInfo drops the leading slash for images bundled in the mini program.
@@ -54,7 +54,7 @@ async function exportImage() {
       store.imageUrls[path] = { url, expiresAt: Number.MAX_SAFE_INTEGER }
       // #endif
     }
-    if (!current()) throw new Error('页面已切换，请重新导出')
+    if (!current()) throw new TimelineSaveError('页面已切换，请重新导出')
     if (store.selectedDay) store.dayNotes = notes
     else store.notes = notes
     store.hasMore = false
@@ -69,8 +69,8 @@ async function exportImage() {
     // #ifdef MP-WEIXIN
     path = await captureMiniTimelinePage()
     // #endif
-    if (!path) throw new Error('长图生成失败，请重试')
-    if (!current()) throw new Error('页面已切换，请重新导出')
+    if (!path) throw new TimelineSaveError('长图生成失败，请重试')
+    if (!current()) throw new TimelineSaveError('页面已切换，请重新导出')
     const includesAi = notes.some(note => hasAiNoteOrigin(note.content))
     const destination = await saveTimelineImage(path, `时光记事-${store.selectedDay || '搜索结果'}-${Date.now()}.png`, includesAi)
     uni.hideLoading()
@@ -80,7 +80,7 @@ async function exportImage() {
     console.warn('[notes] timeline export failed', cause)
     if (cause instanceof TimelineSaveError && cause.reason === 'permission') permissionOpen.value = true
     else if (!(cause instanceof TimelineSaveError && cause.reason === 'cancel')) uni.showToast({
-      title: cause instanceof Error && /^(请联网|有图片|页面|长图)/.test(cause.message) ? cause.message : '导出失败，请检查网络或设备空间后重试', icon: 'none', duration: 3000
+      title: cause instanceof TimelineSaveError ? cause.message : '导出失败，请检查网络或设备空间后重试', icon: 'none', duration: 3000
     })
   } finally {
     if (current()) {

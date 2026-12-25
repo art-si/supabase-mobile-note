@@ -1,12 +1,12 @@
+import { runtimeFailure } from '@/vendor/mobile-pro/runtime-failure'
 import { labelGeneratedTimelinePng } from '@/utils/pngOrigin'
 
 // #ifdef MP-WEIXIN
 declare const wx: { env: { USER_DATA_PATH: string } }
 // #endif
 
-export class TimelineSaveError extends Error {
-  constructor(message: string, public readonly reason: 'permission' | 'cancel' | 'failed' = 'failed') { super(message) }
-}
+import { TimelineSaveError } from './timelineError'
+export { TimelineSaveError }
 
 /** Save the captured PNG through the current platform's file or album picker. */
 export async function saveTimelineImage(path: string, filename: string, includesAi = false): Promise<'download' | 'album' | 'file'> {
@@ -79,8 +79,9 @@ async function savePngToAlbum(path: string) {
     filePath: path,
     success: () => resolve(),
     fail: cause => {
-      if (/auth|denied|permission/i.test(cause.errMsg || '')) reject(new TimelineSaveError('请允许保存到相册后重试', 'permission'))
-      else if (/cancel/i.test(cause.errMsg || '')) reject(new TimelineSaveError('已取消保存', 'cancel'))
+      const failure = runtimeFailure(cause)
+      if (failure === 'permission') reject(new TimelineSaveError('请允许保存到相册后重试', 'permission'))
+      else if (failure === 'cancel') reject(new TimelineSaveError('已取消保存', 'cancel'))
       else {
         console.warn('[notes] photo album save failed', cause)
         reject(new TimelineSaveError('长图保存失败，请检查设备剩余空间后重试'))

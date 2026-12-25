@@ -1,3 +1,5 @@
+import { createRecordId as uuid } from '@/vendor/mobile-pro/record-id'
+import { NOTE_PAGE_SIZE } from './types'
 import { getStorageMode } from '@/utils/storageMode'
 import { reactive } from 'vue'
 import type { Note, NoteDraft } from './types'
@@ -63,12 +65,6 @@ function write(id: string, data: Snapshot) {
   catch { throw new Error('本机空间不足，记录尚未保存，请清理空间后重试') }
   if (useAuthStore().user?.id === id) syncState.pending = data.changes.length
   syncState.revision++
-}
-function uuid() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const n = Math.floor(Math.random() * 16)
-    return (c === 'x' ? n : (n & 3) | 8).toString(16)
-  })
 }
 function merge(id: string, notes: Note[]) {
   const data = read(id)
@@ -277,7 +273,7 @@ export async function listNotes(token: string, id: string, options: {before?: st
   }
   const rows = cachedNotes(id).filter(row => matches(row, options)).sort((a,b) => b.createdAt.localeCompare(a.createdAt))
   const offset = options.offset || 0
-  return { notes: rows.slice(offset, offset + 20), hasMore: rows.length > offset + 20 }
+  return { notes: rows.slice(offset, offset + NOTE_PAGE_SIZE), hasMore: rows.length > offset + NOTE_PAGE_SIZE }
 }
 export async function listNotesByDay(token: string, id: string, day: string) {
   if (syncState.online) {
@@ -320,12 +316,15 @@ export async function purgeArchive(archiveIds: string[], token: string, id: stri
   const remaining = snapshot.archive.filter(item => !removed.includes(item))
   const live = cloud ? [...snapshot.rows] : getAllLocalNotes()
   if (cloud) {
+    const imageScanPageSize = 200
     let after = ''
     for (;;) {
-      const page = await remote.listCloudBackupPage(token, id, after, 200)
+      const page = await remote.listCloudBackupPage(token, id, after, imageScanPageSize)
+      if (!page.length) break
+      const next = page[page.length - 1]?.id
+      if (!next || next <= after) throw new Error('无法完整核对云端图片，请重试')
       live.push(...page)
-      if (page.length < 200) break
-      after = page[page.length - 1]!.id
+      after = next
     }
   }
   const retained = new Set([...live, ...remaining.map(item => item.note), ...snapshot.changes.map(item => item.note)].flatMap(note => note.images))

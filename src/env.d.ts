@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /// <reference types="@dcloudio/types" />
 /// <reference lib="es2022.intl" />
 
