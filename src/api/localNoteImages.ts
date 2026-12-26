@@ -1,5 +1,5 @@
 import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
-const H5_IMAGE_PREFIX = 'note-local-image://'
+export const H5_IMAGE_PREFIX = 'note-local-image://'
 const DATABASE_NAME = 'note-local-media'
 const STORE_NAME = 'images'
 const objectUrls = new Map<string, string>()
@@ -29,6 +29,16 @@ export async function saveLocalNoteImage(filePath: string): Promise<string> {
     if (!response.ok) throw new UserFacingError('无法读取所选图片')
     return response.blob()
   })
+  return storeImageBlob(image)
+  // #endif
+
+  // #ifndef H5
+  return saveImageFile(filePath)
+  // #endif
+}
+
+// #ifdef H5
+export async function storeImageBlob(image: Blob): Promise<string> {
   const database = await openImageDatabase()
   const key = h5ImageKey()
   await new Promise<void>((resolve, reject) => {
@@ -39,9 +49,11 @@ export async function saveLocalNoteImage(filePath: string): Promise<string> {
     transaction.onabort = () => reject(transaction.error || new UserFacingError('图片保存失败'))
   }).finally(() => database.close())
   return key
-  // #endif
+}
+// #endif
 
-  // #ifndef H5
+// #ifndef H5
+function saveImageFile(filePath: string) {
   return new Promise<string>((resolve, reject) => {
     uni.saveFile({
       tempFilePath: filePath,
@@ -53,8 +65,8 @@ export async function saveLocalNoteImage(filePath: string): Promise<string> {
       }
     })
   })
-  // #endif
 }
+// #endif
 
 export async function downloadLocalNoteImage(url: string): Promise<string> {
   const path = await new Promise<string>((resolve, reject) => {
@@ -80,12 +92,7 @@ export async function resolveLocalNoteImage(path: string): Promise<string> {
   if (!path.startsWith(H5_IMAGE_PREFIX)) return path
   const cached = objectUrls.get(path)
   if (cached) return cached
-  const database = await openImageDatabase()
-  const image = await new Promise<Blob | undefined>((resolve, reject) => {
-    const request = database.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(path)
-    request.onsuccess = () => resolve(request.result as Blob | undefined)
-    request.onerror = () => reject(request.error || new UserFacingError('图片读取失败'))
-  }).finally(() => database.close())
+  const image = await readImageBlob(path)
   if (!image) return ''
   const url = URL.createObjectURL(image)
   objectUrls.set(path, url)
@@ -96,6 +103,17 @@ export async function resolveLocalNoteImage(path: string): Promise<string> {
   return path.startsWith(H5_IMAGE_PREFIX) ? decodeURIComponent(path.slice(H5_IMAGE_PREFIX.length)) : path
   // #endif
 }
+
+// #ifdef H5
+export async function readImageBlob(path: string) {
+  const database = await openImageDatabase()
+  return new Promise<Blob | undefined>((resolve, reject) => {
+    const request = database.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(path)
+    request.onsuccess = () => resolve(request.result as Blob | undefined)
+    request.onerror = () => reject(request.error || new UserFacingError('图片读取失败'))
+  }).finally(() => database.close())
+}
+// #endif
 
 export async function removeLocalNoteImages(paths: string[]) {
   for (const path of paths) {
@@ -116,8 +134,11 @@ export async function removeLocalNoteImages(paths: string[]) {
     // #endif
 
     // #ifndef H5
+    const filePath = await resolveLocalNoteImage(path)
     await new Promise<void>((resolve) => {
-      uni.removeSavedFile({ filePath: path.startsWith(H5_IMAGE_PREFIX) ? decodeURIComponent(path.slice(H5_IMAGE_PREFIX.length)) : path, success: () => resolve(), fail: () => resolve() })
+      if (filePath.includes('/note-restored-')) {
+        uni.getFileSystemManager().unlink({ filePath, success: () => resolve(), fail: () => resolve() })
+      } else uni.removeSavedFile({ filePath, success: () => resolve(), fail: () => resolve() })
     })
     // #endif
   }

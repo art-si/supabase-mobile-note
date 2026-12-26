@@ -15,9 +15,40 @@ const info = () => ({
   windowWidth: 375, screenHeight: 812, pixelRatio: 3
 })
 const noop = () => {}
+const storage = new Map()
+const localFiles = new Map()
+const chat = 'wxfile://tmp/received.sgnote'
+let cancelShare = false
+let full = false
+const fs = {
+  writeFileSync(path, value) { localFiles.set(path, Buffer.from(value)) },
+  appendFile({ filePath, data, success }) {
+    localFiles.set(filePath, Buffer.concat([localFiles.get(filePath), Buffer.from(data)]))
+    success()
+  },
+  readFile({ filePath, position = 0, length, success, fail }) {
+    if (!localFiles.has(filePath)) return fail({ errMsg: 'file not found' })
+    const data = localFiles.get(filePath).subarray(position, length ? position + length : undefined)
+    success({ data: Uint8Array.from(data).buffer })
+  },
+  writeFile({ filePath, data, success }) { localFiles.set(filePath, Buffer.from(data)); success() },
+  unlink({ filePath, success }) { localFiles.delete(filePath); success?.() }
+}
 const wx = {
+  env: { USER_DATA_PATH: 'wxfile://usr' },
+  getFileSystemManager: () => fs,
+  shareFileMessage({ filePath, success, fail }) {
+    if (cancelShare) return fail({ errMsg: 'shareFileMessage:fail cancel' })
+    localFiles.set(chat, localFiles.get(filePath))
+    success()
+  },
+  chooseMessageFile({ success }) { success({ tempFiles: [{ path: chat, size: localFiles.get(chat).length }] }) },
   getAppBaseInfo: info, getWindowInfo: info, getDeviceInfo: info, getSystemInfoSync: info,
-  getStorageSync: () => '', setStorage: noop, removeStorageSync: noop,
+  getStorageSync: key => storage.get(key) ?? '', setStorage: noop, removeStorageSync: noop,
+  setStorageSync(key, value) {
+    if (full && key === 'note-local-entries') throw new Error('storage quota')
+    storage.set(key, value)
+  },
   onKeyboardHeightChange: noop, getNetworkType: noop, onNetworkStatusChange: noop,
   chooseMedia({ success }) {
     success({ tempFiles: temporary.map(tempFilePath => ({ tempFilePath, size: 500 })) })
@@ -81,3 +112,48 @@ page[field(1, tap)]({ type: 'tap', detail: {}, target: {}, currentTarget: {} })
 await wait(0)
 assert.deepEqual({ thumbnails, preview }, { thumbnails: saved, preview: { current: saved[1], urls: saved } })
 console.log('WeChat selected photos use saved files for thumbnails and full-screen preview')
+
+// Exercise the compiled mini-program transfer code, stubbing only platform IO.
+const transfer = load(resolve(root, 'api/noteTransfer.js'))
+const photo = readFileSync(new URL('../src/static/brand/app-mark.png', import.meta.url))
+for (const path of saved) localFiles.set(path, photo)
+const records = Array.from({ length: 54 }, (_, i) => ({
+  id: 'local-record-' + i, content: '<p>周末散步 🍁</p>', tags: ['散步'], mood: 'happy',
+  createdAt: new Date(Date.UTC(2026, 9, i + 1)).toISOString(), updatedAt: '2026-11-28T12:00:00Z',
+  images: i >= 9 ? [] : [i % 2 ? saved[0] : 'note-local-image://' + encodeURIComponent(saved[1])]
+}))
+assert.equal((await transfer.checkPhotos(records, noop)).length, 0)
+cancelShare = true
+assert.equal((await transfer.exportRecords(records, noop)).destination, 'cancel')
+assert.equal(localFiles.size, 2)
+cancelShare = false
+assert.equal((await transfer.exportRecords(records, noop)).destination, 'chat')
+assert.equal(localFiles.size, 3)
+const previewFile = async () => transfer.inspectBackup(await transfer.chooseBackup())
+const backup = await previewFile()
+assert.equal(backup.total, 54)
+assert.equal(backup.photos, 9)
+full = true
+await assert.rejects(transfer.importRecords(backup, noop), /存储空间不足/)
+assert.equal(localFiles.size, 3)
+assert.equal(storage.has('note-local-entries'), false)
+full = false
+await transfer.importRecords(backup, noop)
+const imported = storage.get('note-local-entries')
+assert.equal(imported.length, 54)
+assert.equal(imported[0].content, records[0].content)
+assert.equal((await previewFile()).additions.length, 0)
+assert.equal(localFiles.size, 12)
+for (const key of imported.flatMap(row => row.images)) {
+  assert.deepEqual(localFiles.get(decodeURIComponent(key.slice('note-local-image://'.length))), photo)
+}
+if (process.argv[3]) {
+  storage.delete('note-local-entries')
+  localFiles.set(chat, readFileSync(process.argv[3]))
+  const android = await previewFile()
+  assert.equal(android.photos, 9)
+  await transfer.importRecords(android, noop)
+  assert.equal(storage.get('note-local-entries').length, 54)
+  console.log('Imported Android backup in compiled WeChat code')
+}
+console.log('WeChat transfer passed with mocked IO: legacy paths, cancel, quota rollback, 54 records, 9 photos, duplicates')

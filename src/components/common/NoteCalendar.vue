@@ -148,7 +148,7 @@ function changeTime(event: { detail: { value: number[] } }) {
             'cal__cell--today': cell.isToday,
             'cal__cell--selected': cell.key === selectedDay
           }"
-          :aria-label="selectedTime === undefined ? `${formatDayKey(cell.key)}，${cell.count} 条记录` : formatDayKey(cell.key)"
+          :aria-label="selectedTime === undefined && showCounts ? `${formatDayKey(cell.key)}，${cell.count} 条记录` : formatDayKey(cell.key)"
           :disabled="selectedTime !== undefined && cell.key > todayKey()"
           :aria-pressed="cell.key === selectedDay"
           @tap="pick(cell)"

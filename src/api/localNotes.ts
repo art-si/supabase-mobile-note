@@ -12,21 +12,28 @@ function readStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.length > 0) : []
 }
 
-function readRows(): Note[] {
+function readRows(strict = false): Note[] {
   let value: unknown = uni.getStorageSync(STORAGE_KEY)
+  const invalid = () => {
+    if (strict) throw new UserFacingError('本机记录读取不完整')
+    return []
+  }
+  if (value === '' || value == null) return []
   if (typeof value === 'string') {
     try {
       value = JSON.parse(value)
     } catch {
-      return []
+      return invalid()
     }
   }
-  if (!Array.isArray(value)) return []
-  return value.filter((row): row is Note => {
+  if (!Array.isArray(value)) return invalid()
+  const rows = value.filter((row): row is Note => {
     if (!row || typeof row !== 'object') return false
     const item = row as Partial<Note>
     return typeof item.id === 'string' && typeof item.content === 'string' && typeof item.createdAt === 'string'
-  }).map((row) => ({
+  })
+  if (strict && rows.length !== value.length) return invalid()
+  return rows.map((row) => ({
     ...row,
     userId: 'local-device',
     contentText: typeof row.contentText === 'string' && row.contentText ? row.contentText : htmlToPlainText(row.content),
@@ -50,8 +57,16 @@ function sortedRows(rows = readRows()) {
   return [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
 }
 
-export function getAllLocalNotes() {
-  return sortedRows()
+export function getAllLocalNotes(strict = false) {
+  return sortedRows(readRows(strict))
+}
+
+/** Re-read after processing photos. Commit once and never replace a concurrent edit. */
+export function appendLocalNotes(additions: Note[]) {
+  const rows = readRows(true)
+  const ids = new Set(rows.map(row => row.id))
+  if (additions.some(row => ids.has(row.id))) throw new UserFacingError('本机记录已变化')
+  if (additions.length) writeRows([...additions, ...rows])
 }
 
 export function saveLocalBackup(note: Note, previous?: Note): boolean {

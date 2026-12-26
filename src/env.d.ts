@@ -34,5 +34,8 @@ interface Window {
     setDark(dark: boolean): void
     exitApp(): void
     savePng(dataUrl: string, filename: string): Promise<'file' | 'cancel' | 'failed'>
+    beginBackup(filename: string): Promise<'file' | 'cancel' | 'failed'>
+    appendBackup(data: string): Promise<boolean>
+    closeBackup(): Promise<boolean>
   }
 }

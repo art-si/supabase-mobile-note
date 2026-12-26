@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { onBackPress, onLoad } from '@dcloudio/uni-app'
 import { showPrivacyPolicy } from '@/utils/privacyConsent'
 import NoteSync from '@/components/common/NoteSync.vue'
 import { syncState } from '@/api/notes'
 import NoteArchive from '@/components/common/NoteArchive.vue'
+import NoteCalendar from '@/components/common/NoteCalendar.vue'
+import { useNoteTransfer } from '@/composables/useNoteTransfer'
 import NoteIcon from '@/components/common/NoteIcon.vue'
 import NoteNavBar from '@/components/common/NoteNavBar.vue'
 import NoteTabBar from '@/components/common/NoteTabBar.vue'
@@ -34,6 +36,7 @@ const confirmOpen = ref(false)
 const transferChoiceOpen = ref(false)
 const pendingAction = ref<'local' | 'cloud' | 'logout'>('local')
 const localNoteCount = ref(getAllLocalNotes().length)
+const transfer = reactive(useNoteTransfer(added => { localNoteCount.value += added }))
 const backupOpen = ref(false)
 const backupBusy = ref(false)
 const backupDone = ref(false)
@@ -88,6 +91,10 @@ function previewAvatar() {
 }
 
 onBackPress(() => {
+  if (transfer.action) {
+    transfer.close()
+    return true
+  }
   if (backupOpen.value) {
     if (!backupBusy.value) backupOpen.value = false
     return true
@@ -300,6 +307,17 @@ async function confirmMineAction() {
 
         <text class="mine-section-title">记录与备份</text>
         <view class="mine-section mine-data-list note-card">
+          <button v-if="storage.mode === 'local'" class="mine-data-row" @tap="transfer.open('export')">
+            <view class="mine-data-row__icon"><NoteIcon name="download" :size="18" /></view>
+            <text class="mine-data-row__label">导出本机记录</text>
+            <text class="mine-data-row__value">{{ localNoteCount }} 条</text>
+            <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
+          </button>
+          <button v-if="storage.mode === 'local'" class="mine-data-row" @tap="transfer.open('import')">
+            <view class="mine-data-row__icon"><NoteIcon name="journal" :size="18" /></view>
+            <text class="mine-data-row__label">从备份导入</text>
+            <NoteIcon class="mine-data-row__accessory" name="chevron-right" :size="14" />
+          </button>
           <button v-if="storage.mode === 'cloud'" class="mine-data-row" @tap="syncOpen = true">
             <view class="mine-data-row__icon"><NoteIcon name="refresh" :size="18" /></view>
             <text class="mine-data-row__label">同步状态</text>
@@ -342,6 +360,77 @@ async function confirmMineAction() {
       </view>
 
       <NoteArchive v-model:show="archiveOpen" />
+      <NoteSheet :show="!!transfer.action" :title="transfer.exporting ? '导出本机记录' : '从备份导入'" @update:show="transfer.close">
+        <view class="mine-backup" :aria-busy="transfer.busy">
+          <template v-if="transfer.done">
+            <text class="mine-transfer-title" role="status">{{ transfer.done }}</text>
+            <text class="mine-transfer-detail">{{ transfer.detail }}</text>
+            <text v-if="transfer.exporting && transfer.issueLabels.length" class="mine-backup__error">已跳过 {{ transfer.issueLabels.length }} 张图片。这份备份缺图，请保留原设备上的记录。</text>
+            <text v-else-if="transfer.exporting">换机时把文件发到新手机，在「设置」中点「从备份导入」。确认记录和图片齐全后，再清理旧手机。</text>
+          </template>
+          <template v-else-if="transfer.exporting">
+            <template v-if="transfer.hasRows">
+              <view class="mine-appearance" role="group" aria-label="导出范围">
+                <button class="mine-appearance__option" :class="{ 'mine-appearance__option--active': !transfer.range }" :aria-pressed="!transfer.range" :disabled="transfer.busy" @tap="transfer.range = false; transfer.error = ''">全部记录</button>
+                <button class="mine-appearance__option" :class="{ 'mine-appearance__option--active': transfer.range }" :aria-pressed="transfer.range" :disabled="transfer.busy" @tap="transfer.range = true; transfer.error = ''">按日期导出</button>
+              </view>
+              <view v-if="transfer.range" class="mine-dates">
+                <button class="mine-date" :disabled="transfer.busy" @tap="transfer.calendar = 'from'">
+                  <text>开始日期</text><text>{{ transfer.from }}</text><NoteIcon name="calendar" :size="17" />
+                </button>
+                <button class="mine-date" :disabled="transfer.busy" @tap="transfer.calendar = 'to'">
+                  <text>结束日期</text><text>{{ transfer.to }}</text><NoteIcon name="calendar" :size="17" />
+                </button>
+              </view>
+              <text v-if="transfer.range && transfer.from > transfer.to" class="mine-backup__error" role="alert">结束日期不能早于开始日期。</text>
+              <text v-else-if="!transfer.selectedCount" role="status">这段时间没有记录，请调整日期。</text>
+              <text v-else class="mine-transfer-title" role="status">{{ transfer.selectedCount }} 条记录 · {{ transfer.photos }} 张图片</text>
+              <template v-if="transfer.issueLabels.length">
+                <text class="mine-backup__error" role="alert">{{ transfer.issueLabels.length }} 张图片无法备份。可重试，或跳过这些图片，保留所有选中记录和其余图片。</text>
+                <text v-for="(label, index) in transfer.issueLabels" :key="index">{{ label }}</text>
+                <button class="note-btn note-btn--secondary mine-backup__submit" :disabled="transfer.busy" @tap="transfer.retryPhotos">重新检查图片</button>
+              </template>
+              <text v-else>仅导出时间轴上的记录，不含回收站和编辑历史。备份文件未加密，请妥善保管。</text>
+              <!-- #ifdef MP-WEIXIN -->
+              <text>导出后可发送到微信文件传输助手。</text>
+              <!-- #endif -->
+            </template>
+            <text v-else-if="!transfer.error">本机还没有可导出的记录。</text>
+          </template>
+          <template v-else-if="transfer.summary">
+            <text class="mine-transfer-title">已识别 {{ transfer.summary.total }} 条记录 · {{ transfer.summary.photos }} 张图片</text>
+            <text>{{ transfer.summary.from }} 至 {{ transfer.summary.to }}</text>
+            <text v-if="transfer.summary.omitted" class="mine-backup__error">导出时跳过了 {{ transfer.summary.omitted }} 张图片，无法从此文件恢复这些图片。</text>
+            <text role="status">{{ transfer.count ? '将新增 ' + transfer.count + ' 条，跳过 ' + transfer.summary.skipped + ' 条已有记录。已有内容不会被覆盖。' : '本机已包含全部记录，无需重复导入。' }}</text>
+          </template>
+          <template v-else>
+            <!-- #ifdef H5 -->
+            <text v-if="transfer.scanHint" class="mine-transfer-title" role="status">{{ transfer.scanHint }}</text>
+            <button v-for="(file, index) in transfer.fileList" :key="index" class="mine-file" :disabled="transfer.busy" @tap="transfer.submit(index)">
+              <NoteIcon name="journal" :size="19" />
+              <view class="mine-file__copy">
+                <text class="mine-transfer-detail">{{ file.name }}</text>
+                <text class="mine-file__size">{{ file.size }}</text>
+              </view>
+              <NoteIcon name="chevron-right" :size="14" />
+            </button>
+            <text v-if="!transfer.fileList.length">可在「下载」或「文件管理」中搜索 sgnote，找到旧手机发来的备份。</text>
+            <button v-if="transfer.scanMode" class="note-btn note-btn--secondary mine-backup__submit" :disabled="transfer.busy" @tap="transfer.scan()">选择文件夹扫描</button>
+            <!-- #endif -->
+            <!-- #ifdef MP-WEIXIN -->
+            <text>从微信聊天中选择时光记事备份文件（.sgnote）。</text>
+            <!-- #endif -->
+            <text>识别后可先核对日期和条数。只添加本机没有的记录，已有记录不会被覆盖。</text>
+          </template>
+          <text v-if="transfer.error" class="mine-backup__error" role="alert">{{ transfer.error }}</text>
+        </view>
+        <template #footer>
+          <button class="note-btn note-btn--primary mine-backup__submit" :disabled="transfer.busy || (transfer.exporting && !transfer.selectedCount && !transfer.done)" @tap="transfer.submit()">{{ transfer.label }}</button>
+        </template>
+      </NoteSheet>
+      <NoteCalendar :show="!!transfer.calendar" :selected-day="transfer.calendar === 'from' ? transfer.from : transfer.to"
+        :title="transfer.calendar === 'from' ? '开始日期' : '结束日期'" :show-counts="false"
+        @select="transfer.select" @update:show="transfer.calendar = ''" />
       <NoteSync v-model:show="syncOpen" />
       <NoteSheet :show="backupOpen" title="备份到本机" @update:show="!backupBusy && (backupOpen = $event)">
         <view class="mine-backup" :aria-busy="backupBusy">
@@ -484,6 +573,27 @@ async function confirmMineAction() {
 .mine-backup { display: grid; gap: var(--note-space-md); padding-block: var(--note-space-sm) var(--note-space-lg); color: var(--note-text-2); font-size: var(--note-font-subhead); line-height: 1.55; }
 .mine-backup__error { color: var(--note-danger); }
 .mine-backup__submit { width: 100%; }
+.mine-transfer-title { color: var(--note-text); font-size: var(--note-font-body); font-weight: 600; }
+.mine-transfer-detail { overflow-wrap: anywhere; min-width: 0; }
+.mine-file {
+  display: flex; align-items: center; width: 100%; gap: var(--note-space-md); min-height: 56px;
+  text-align: left; padding: var(--note-space-md); margin: 0; border: 0; border-radius: var(--note-radius-md);
+  background: var(--note-fill-2); color: var(--note-accent-text); white-space: normal; line-height: 1.45;
+}
+.mine-file::after { border: 0; }
+.mine-file:active { background: var(--note-fill); }
+.mine-file__copy { display: grid; min-width: 0; flex: 1; color: var(--note-text); font-size: var(--note-font-footnote); }
+.mine-file__size { color: var(--note-text-2); font-size: var(--note-font-caption); }
+.mine-dates { padding: 0 var(--note-space-md); border-radius: var(--note-radius-md); background: var(--note-fill-2); }
+.mine-date {
+  display: flex; gap: var(--note-space-sm); align-items: center; width: 100%; min-height: 48px;
+  padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--note-accent-text);
+  font-size: var(--note-font-subhead); font-variant-numeric: tabular-nums; line-height: 1.4;
+}
+.mine-date text:first-child { margin-right: auto; color: var(--note-text); }
+.mine-date + .mine-date { border-top: 1px solid var(--note-separator); }
+.mine-date::after { border: 0; }
+.mine-date:active { opacity: .65; }
 
 .mine-storage-option {
   display: flex;

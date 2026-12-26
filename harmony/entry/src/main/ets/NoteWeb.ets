@@ -47,6 +47,7 @@ export function localAssets(resources: resourceManager.ResourceManager): webview
 
 export class NoteHost {
   private context: common.UIAbilityContext
+  private backupFile?: fileIo.File
 
   constructor(context: common.UIAbilityContext) {
     this.context = context
@@ -79,6 +80,46 @@ export class NoteHost {
       })
     } catch (error) {
       console.warn('Unable to update system bars', error.message)
+    }
+  }
+
+  async beginBackup(filename: string): Promise<string> {
+    if (this.backupFile || !/^时光记事_[0-9_-]+(?:缺图_)?[0-9]+\.sgnote$/.test(filename)) return 'failed'
+    try {
+      const uris = await new picker.DocumentViewPicker(this.context).save({ newFileNames: [filename] })
+      if (!uris.length) return 'cancel'
+      this.backupFile = await fileIo.open(uris[0], fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC)
+      return 'file'
+    } catch (error) {
+      return 'failed'
+    }
+  }
+
+  async appendBackup(block: string): Promise<boolean> {
+    const file = this.backupFile
+    if (!file || block.length > 262144) return false
+    try {
+      const data = await new util.Base64Helper().decode(block)
+      let offset = 0
+      while (offset < data.byteLength) {
+        const written = await fileIo.write(file.fd, data.buffer.slice(offset))
+        if (!written) return false
+        offset += written
+      }
+      return true
+    } catch (error) {
+      return false
+    }
+  }
+
+  async closeBackup(): Promise<boolean> {
+    const file = this.backupFile
+    this.backupFile = undefined
+    try {
+      if (file) await fileIo.close(file)
+      return true
+    } catch (error) {
+      return false
     }
   }
 

@@ -2,6 +2,7 @@ import { abilityAccessCtrl, common } from '@kit.AbilityKit'
 import { webview } from '@kit.ArkWeb'
 import { camera, cameraPicker } from '@kit.CameraKit'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
+import { picker } from '@kit.CoreFileKit'
 import { BRIDGE_PERMISSION, localAssets, NOTE_ORIGIN, NOTE_PAGE, NoteHost } from '../NoteWeb'
 
 @Entry
@@ -13,6 +14,7 @@ struct Index {
   private host: NoteHost = new NoteHost(this.context)
 
   aboutToDisappear(): void {
+    this.host.closeBackup()
     try {
       this.controller.deleteJavaScriptRegister('NoteHarmony')
     } catch (error) {
@@ -28,12 +30,15 @@ struct Index {
     return true
   }
 
-  private async selectImages(event: OnShowFileSelectorEvent): Promise<void> {
+  private async selectFiles(event: OnShowFileSelectorEvent): Promise<void> {
     let uris: string[] = []
     let cameraUnavailable = false
     const capture = event.fileSelector.isCapture()
     try {
-      if (capture) {
+      if (!capture && event.fileSelector.getAcceptType().some((type: string) =>
+        type === 'application/octet-stream' || type === '.sgnote')) {
+        uris = await new picker.DocumentViewPicker(this.context).select({ maxSelectNumber: 1 })
+      } else if (capture) {
         const photo = await cameraPicker.pick(this.context, [cameraPicker.PickerMediaType.PHOTO],
           { cameraPosition: camera.CameraPosition.CAMERA_POSITION_BACK })
         if (!photo) cameraUnavailable = true
@@ -46,7 +51,7 @@ struct Index {
         uris = photos.photoUris
       }
     } catch (error) {
-      console.warn('Image selection closed', error.message)
+      console.warn('File selection closed', error.message)
       // A cancellation must return to the editor without asking for camera access again.
       cameraUnavailable = capture && (error.code === 16000001 || error.code === 2097152)
     } finally {
@@ -109,7 +114,8 @@ struct Index {
         .forceDarkAccess(false)
         .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_CONTENT)
         .javaScriptProxy({
-          object: this.host, name: 'NoteHarmony', methodList: ['exitApp', 'setDark', 'savePng', 'hasLocationPermission'],
+          object: this.host, name: 'NoteHarmony', methodList: ['exitApp', 'setDark', 'savePng', 'hasLocationPermission',
+            'beginBackup', 'appendBackup', 'closeBackup'],
           controller: this.controller, permission: BRIDGE_PERMISSION
         })
         .onControllerAttached(() => {
@@ -117,7 +123,7 @@ struct Index {
           this.controller.loadUrl(NOTE_PAGE)
         })
         .onOverrideUrlLoading(request => request.isMainFrame() && request.getRequestUrl().split('#')[0] !== NOTE_PAGE)
-        .onShowFileSelector(event => { this.selectImages(event); return true })
+        .onShowFileSelector(event => { this.selectFiles(event); return true })
         .onPermissionRequest(event => { this.cameraPermission(event) })
         .onGeolocationShow(event => { this.locationRequest(event) })
     }
