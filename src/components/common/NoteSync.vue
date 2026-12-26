@@ -1,18 +1,20 @@
 <script setup lang="ts">
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { computed } from 'vue'
 import NoteSheet from './NoteSheet.vue'
 import { syncState, syncNotes, pendingNotes, keepConflictAsCopy, discardPending } from '@/api/notes'
 import { useAuthStore } from '@/stores/auth'
+import { getUserFacingErrorMessage } from '@/api/supabase'
 defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
 const auth = useAuthStore()
 const entries = computed(() => { syncState.revision; return auth.user ? pendingNotes(auth.user.id) : [] })
 async function retry() {
   try {
-    if (!await auth.ensureValidSession(false)) throw new Error('请重新登录后同步')
+    if (!await auth.ensureValidSession(false)) throw new UserFacingError('请重新登录后同步')
     await auth.requireCloudAccess()
     await syncNotes(auth.token)
-  } catch (error) { syncState.error = error instanceof Error ? error.message : '同步未完成，请稍后重试' }
+  } catch (error) { syncState.error = getUserFacingErrorMessage(error, '同步未完成，请稍后重试') }
 }
 async function discard(revision: string) {
   try { await discardPending(revision, auth.token); await retry() }

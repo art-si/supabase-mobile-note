@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { createRecordId as uuid } from '@/vendor/mobile-pro/record-id'
 import { NOTE_PAGE_SIZE } from './types'
 import { getStorageMode } from '@/utils/storageMode'
@@ -6,7 +7,7 @@ import type { Note, NoteDraft } from './types'
 import { useAuthStore } from '@/stores/auth'
 import { htmlToPlainText } from '@/utils/richText'
 import { dayKey } from '@/utils/format'
-import { request, restPath, buildQuery } from './supabase'
+import { request, restPath, buildQuery, getUserFacingErrorMessage } from './supabase'
 import { removeLocalNoteImages } from './localNoteImages'
 import { getAllLocalNotes } from './localNotes'
 import { uploadNoteImage, removeNoteImages } from './noteImages'
@@ -24,7 +25,7 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null
 
 function owner() {
   const id = useAuthStore().user?.id
-  if (!id) throw new Error('请登录后查看记录')
+  if (!id) throw new UserFacingError('请登录后查看记录')
   return id
 }
 function key(id: string) { return 'note-cloud-cache:' + id }
@@ -42,9 +43,9 @@ function read(id: string): Snapshot {
   if (!value) return { rows: [], changes: [], archive: [] }
   let data: unknown
   try { data = typeof value === 'string' ? JSON.parse(value) : value }
-  catch { throw new Error('本机记录读取失败，请保留应用数据后重试') }
-  if (!data || typeof data !== 'object' || !('rows' in data) || !('changes' in data) || !('archive' in data)) throw new Error('本机记录格式异常，请保留应用数据')
-  if (!Array.isArray(data.rows) || !Array.isArray(data.changes) || !Array.isArray(data.archive)) throw new Error('本机记录读取失败，请保留应用数据后重试')
+  catch { throw new UserFacingError('本机记录读取失败，请保留应用数据后重试') }
+  if (!data || typeof data !== 'object' || !('rows' in data) || !('changes' in data) || !('archive' in data)) throw new UserFacingError('本机记录格式异常，请保留应用数据')
+  if (!Array.isArray(data.rows) || !Array.isArray(data.changes) || !Array.isArray(data.archive)) throw new UserFacingError('本机记录读取失败，请保留应用数据后重试')
   const notesValid = data.rows.every(row => isStoredNote(row, id))
   const changesValid = data.changes.every((item: unknown) => {
     if (!item || typeof item !== 'object') return false
@@ -57,12 +58,12 @@ function read(id: string): Snapshot {
     const entry = item as Partial<Archive>
     return isStoredNote(entry.note, id) && ['deleted', 'revision'].includes(entry.kind || '') && typeof entry.at === 'string'
   })
-  if (!notesValid || !changesValid || !archiveValid) throw new Error('本机记录格式异常，请保留应用数据')
+  if (!notesValid || !changesValid || !archiveValid) throw new UserFacingError('本机记录格式异常，请保留应用数据')
   return data as Snapshot
 }
 function write(id: string, data: Snapshot) {
   try { uni.setStorageSync(key(id), data) }
-  catch { throw new Error('本机空间不足，记录尚未保存，请清理空间后重试') }
+  catch { throw new UserFacingError('本机空间不足，记录尚未保存，请清理空间后重试') }
   if (useAuthStore().user?.id === id) syncState.pending = data.changes.length
   syncState.revision++
 }
@@ -87,6 +88,7 @@ export function keepConflictAsCopy(revision: string) {
   const oldId = item.note.id
   item.note = { ...item.note, id: uuid() }
   item.base = ''
+  delete item.conflict
   item.revision = uuid()
   data.rows = data.rows.filter(row => row.id !== oldId)
   data.rows.push(item.note)
@@ -102,6 +104,32 @@ export function forgetArchive(at: string, id = owner()) {
 function remember(data: Snapshot, note: Note, kind: Archive['kind']) {
   data.archive.unshift({ note, kind, at: new Date().toISOString() + ':' + uuid() })
 }
+
+function sameDraft(local: Note, cloud: Note, media?: Snapshot['media']) {
+  return cloud.content === local.content && cloud.mood === local.mood &&
+    (cloud.createdAt === local.createdAt || Date.parse(cloud.createdAt) === Date.parse(local.createdAt)) &&
+    JSON.stringify(cloud.tags) === JSON.stringify(local.tags) &&
+    JSON.stringify(cloud.images) === JSON.stringify(local.images.map(path =>
+      path.startsWith('note-local-image://') ? media?.[path] || path : path))
+}
+
+function markConflict(id: string, change: Change) {
+  const snapshot = read(id)
+  const pending = snapshot.changes.find(item => item.revision === change.revision)
+  if (!pending) return
+  pending.conflict = true
+  write(id, snapshot)
+  syncState.error = '另一台设备已修改这条记录，请在同步中心处理'
+}
+
+async function readChange(token: string, id: string, noteId: string) {
+  const note = await remote.getCloudNote(token, id, noteId)
+  if (note !== undefined && (!isStoredNote(note, id) || note.id !== noteId || !note.updatedAt)) {
+    throw new UserFacingError('无法核对云端记录，待同步记录已保留')
+  }
+  return note
+}
+
 export async function syncNotes(token: string, id = owner()): Promise<void> {
   if (syncing) return syncing
   syncing = (async () => {
@@ -110,23 +138,16 @@ export async function syncNotes(token: string, id = owner()): Promise<void> {
     try {
       if (!syncState.online) return
       const auth = useAuthStore()
-      if (!await auth.ensureValidSession(false)) throw new Error('请重新登录后继续同步，待同步记录已保留')
+      if (!await auth.ensureValidSession(false)) throw new UserFacingError('请重新登录后继续同步，待同步记录已保留')
       await auth.requireCloudAccess()
       token = auth.token
       while (syncState.online && owner() === id && getStorageMode() === 'cloud') {
         const change = read(id).changes[0]
         if (!change) break
-        const current = await remote.getCloudNote(token, id, change.note.id)
-        const same = current && current.content === change.note.content &&
-          JSON.stringify(current.tags) === JSON.stringify(change.note.tags) &&
-          JSON.stringify(current.images) === JSON.stringify(change.note.images.map(path => read(id).media?.[path] || path)) &&
-          current.createdAt === change.note.createdAt && current.mood === change.note.mood
-        if ((!current && change.base && change.kind === 'save') || (current && change.base && current.updatedAt !== change.base && !same)) {
-          const snapshot = read(id)
-          const pending = snapshot.changes.find(item => item.revision === change.revision)
-          if (pending) pending.conflict = true
-          write(id, snapshot)
-          syncState.error = '另一台设备已修改这条记录，请在同步中心处理'
+        const current = await readChange(token, id, change.note.id)
+        const same = current && sameDraft(change.note, current, read(id).media)
+        if ((!current && change.base && change.kind === 'save') || (current && current.updatedAt !== change.base && !same)) {
+          markConflict(id, change)
           break
         }
         if (change.kind === 'delete') {
@@ -134,9 +155,9 @@ export async function syncNotes(token: string, id = owner()): Promise<void> {
             const result = await request<unknown[]>(restPath('notes', buildQuery({
               id: 'eq.' + current.id, user_id: 'eq.' + id, updated_at: 'eq.' + current.updatedAt
             })), { method: 'DELETE', token, headers: { Prefer: 'return=representation' } })
-            if (!result.length) throw new Error('记录已在其他设备更新，请重新同步')
+            if (!result.length) throw new UserFacingError('记录已在其他设备更新，请重新同步')
           }
-        } else {
+        } else if (!same) {
           const images: string[] = []
           for (const path of change.note.images) {
             if (!path.startsWith('note-local-image://')) { images.push(path); continue }
@@ -156,12 +177,19 @@ export async function syncNotes(token: string, id = owner()): Promise<void> {
             const result = await request<unknown[]>(restPath('notes', buildQuery({
               id: 'eq.' + draft.id, user_id: 'eq.' + id, updated_at: 'eq.' + current.updatedAt
             })), { method: 'PATCH', token, body: { content: draft.content, images, tags: draft.tags, mood: draft.mood, created_at: draft.createdAt }, headers: { Prefer: 'return=representation' } })
-            if (!result.length) throw new Error('记录已在其他设备更新，请重新同步')
+            if (!result.length) throw new UserFacingError('记录已在其他设备更新，请重新同步')
           } else await remote.createNoteBatch(token, [draft])
         }
+        const saved = await readChange(token, id, change.note.id)
+        // Re-read after the network boundary so a new edit or another queued note survives.
         const data = read(id)
+        // Inserts use ignore-duplicates. A successful response alone cannot confirm ownership or content.
+        if (change.kind === 'save' && !saved) throw new UserFacingError('尚未确认云端保存结果，待同步记录已保留')
+        if (saved && (change.kind === 'delete' || !sameDraft(change.note, saved, data.media))) {
+          markConflict(id, change)
+          break
+        }
         const latest = data.changes.find(row => row.note.id === change.note.id)
-        const saved = await remote.getCloudNote(token, id, change.note.id)
         if (latest?.revision === change.revision) {
           data.changes = data.changes.filter(row => row.note.id !== change.note.id)
           if (saved) data.rows = data.rows.map(row => row.id === saved.id ? saved : row)
@@ -169,7 +197,7 @@ export async function syncNotes(token: string, id = owner()): Promise<void> {
         write(id, data)
       }
     } catch (error) {
-      syncState.error = error instanceof Error ? error.message : '同步未完成，请稍后重试'
+      if (useAuthStore().user?.id === id) syncState.error = getUserFacingErrorMessage(error, '同步未完成，请稍后重试')
     } finally {
       syncState.busy = false
       if (retryTimer) clearTimeout(retryTimer)
@@ -212,13 +240,13 @@ export async function updateNote(token: string, id: string, noteId: string, draf
 }
 export async function deleteNote(token: string, id: string, noteId: string) {
   const note = cachedNotes(id).find(row => row.id === noteId)
-  if (!note) throw new Error('请刷新后再删除这条记录')
+  if (!note) throw new UserFacingError('请刷新后再删除这条记录')
   await queue(note, id, noteId, 'delete')
   void syncNotes(token, id)
 }
 export async function restoreArchived(at: string, token: string, id = owner()) {
   const item = noteArchive(id).find(row => row.at === at)
-  if (!item) throw new Error('记录不存在')
+  if (!item) throw new UserFacingError('记录不存在')
   await queue(item.note, id, item.kind === 'revision' ? uuid() : item.note.id, 'save')
   forgetArchive(at, id)
   void syncNotes(token, id)
@@ -228,8 +256,9 @@ export async function discardPending(revision: string, token: string) {
   const data = read(id)
   const entry = data.changes.find(row => row.revision === revision)
   if (!entry) return
-  const remoteNote = await remote.getCloudNote(token, id, entry.note.id)
+  const remoteNote = await readChange(token, id, entry.note.id)
   const latest = read(id)
+  if (!latest.changes.some(row => row.revision === revision)) return
   latest.changes = latest.changes.filter(row => row.revision !== revision)
   latest.rows = latest.rows.filter(row => row.id !== entry.note.id)
   if (remoteNote) latest.rows.push(remoteNote)
@@ -304,14 +333,14 @@ export const createNoteBatch = remote.createNoteBatch
 export async function purgeArchive(archiveIds: string[], token: string, id: string) {
   const cloud = id !== 'local-device'
   if (cloud) {
-    if (owner() !== id || !syncState.online) throw new Error('请联网后彻底删除，以便同步清理云端附件')
+    if (owner() !== id || !syncState.online) throw new UserFacingError('请联网后彻底删除，以便同步清理云端附件')
     await syncNotes(token, id)
     token = useAuthStore().token
   }
   const snapshot = read(id)
   const selected = snapshot.archive.filter(item => archiveIds.includes(item.at))
   const noteIds = new Set(selected.filter(item => item.kind === 'deleted').map(item => item.note.id))
-  if (snapshot.changes.some(change => noteIds.has(change.note.id))) throw new Error('记录仍在同步中，请先处理同步状态后重试')
+  if (snapshot.changes.some(change => noteIds.has(change.note.id))) throw new UserFacingError('记录仍在同步中，请先处理同步状态后重试')
   const removed = snapshot.archive.filter(item => archiveIds.includes(item.at) || noteIds.has(item.note.id))
   const remaining = snapshot.archive.filter(item => !removed.includes(item))
   const live = cloud ? [...snapshot.rows] : getAllLocalNotes()
@@ -322,7 +351,7 @@ export async function purgeArchive(archiveIds: string[], token: string, id: stri
       const page = await remote.listCloudBackupPage(token, id, after, imageScanPageSize)
       if (!page.length) break
       const next = page[page.length - 1]?.id
-      if (!next || next <= after) throw new Error('无法完整核对云端图片，请重试')
+      if (!next || next <= after) throw new UserFacingError('无法完整核对云端图片，请重试')
       live.push(...page)
       after = next
     }
@@ -334,7 +363,7 @@ export async function purgeArchive(archiveIds: string[], token: string, id: stri
   for (const path of [...paths]) if (media[path] && !paths.includes(media[path]!)) paths.push(media[path]!)
   const unused = paths.filter(path => !retained.has(path))
   if (cloud) {
-    if (owner() !== id || getStorageMode() !== 'cloud') throw new Error('存储模式或账号已变化，请重新打开回收站')
+    if (owner() !== id || getStorageMode() !== 'cloud') throw new UserFacingError('存储模式或账号已变化，请重新打开回收站')
     await removeNoteImages(token, unused.filter(path => !path.startsWith('note-local-image://')))
   }
   await removeLocalNoteImages(unused.filter(path => !cloud || path.startsWith('note-local-image://')))

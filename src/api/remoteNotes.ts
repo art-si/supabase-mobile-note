@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { readRecordPages } from '@/vendor/mobile-pro/record-pages'
 import { NOTE_PAGE_SIZE as PAGE_SIZE } from './types'
 import { buildQuery, keysToCamel, request, restPath } from './supabase'
@@ -61,7 +62,7 @@ export async function createNote(token: string, draft: NoteDraft): Promise<Note>
     headers: { Prefer: 'return=representation' }
   })
   const note = keysToCamel<Note[]>(rows)[0]
-  if (!note) throw new Error('保存失败，请稍后重试')
+  if (!note) throw new UserFacingError('保存失败，请稍后重试')
   return note
 }
 
@@ -99,7 +100,7 @@ export async function updateNote(token: string, userId: string, id: string, draf
     headers: { Prefer: 'return=representation' }
   })
   const note = keysToCamel<Note[]>(rows)[0]
-  if (!note) throw new Error('保存失败，请稍后重试')
+  if (!note) throw new UserFacingError('保存失败，请稍后重试')
   return note
 }
 
@@ -109,7 +110,7 @@ export async function deleteNote(token: string, userId: string, id: string): Pro
     token,
     headers: { Prefer: 'return=representation' }
   })
-  if (deleted.length !== 1) throw new Error('未能删除笔记，请核对云端授权或刷新后重试')
+  if (deleted.length !== 1) throw new UserFacingError('未能删除笔记，请核对云端授权或刷新后重试')
 }
 
 function notesInRange<T>(token: string, userId: string, range: { from: string; to: string }, select: string) {

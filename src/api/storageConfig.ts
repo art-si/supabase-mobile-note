@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { ApiRequestError, request } from './supabase'
 
 export type CloudStorageAccess = 'closed' | 'login' | 'allowed' | 'denied'
@@ -10,5 +11,5 @@ export async function fetchCloudStorageAccess(token?: string): Promise<CloudStor
   } catch (error) {
     if (!(error instanceof ApiRequestError) || error.code !== 'PGRST202') throw error
   }
-  throw new Error('无法核实云端存储权限，请稍后重试')
+  throw new UserFacingError('无法核实云端存储权限，请稍后重试')
 }

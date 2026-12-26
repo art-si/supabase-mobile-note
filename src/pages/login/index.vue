@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { computed, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import NoteIcon from '@/components/common/NoteIcon.vue'
@@ -189,7 +190,7 @@ async function submit() {
   stage.value = 'login'
   try {
     if (continuing) {
-      if (!await auth.ensureValidSession(false)) throw new Error('登录已过期，请重新登录后继续导入')
+      if (!await auth.ensureValidSession(false)) throw new UserFacingError('登录已过期，请重新登录后继续导入')
     } else {
       await auth.login(acc, password.value)
       persistCredentials(acc, password.value)

@@ -1,15 +1,32 @@
 import { defineStore } from 'pinia'
+import { getUserFacingErrorMessage } from '@/api/supabase'
 import { getCityWeather, getWeatherLocation, isWeatherCity, isWeatherReport, weatherDescription, type WeatherCity, type WeatherReport } from '@/api/weather'
 import { dayKey, todayKey } from '@/utils/format'
 
 const KEY = 'note-weather'
+const REFRESH_INTERVAL_MS = 30 * 60_000
+
+function isToday(report: WeatherReport | null) {
+  return Boolean(report && dayKey(new Date(report.updatedAt).toISOString()) === todayKey())
+}
+
+function savePreference(city: WeatherCity | null, report: WeatherReport | null, source: 'location' | 'city') {
+  try {
+    if (city) uni.setStorageSync(KEY, JSON.stringify({ city, report, source }))
+    else uni.removeStorageSync(KEY)
+  } catch {
+    // A storage quota error must not discard a successful forecast.
+    console.warn('[weather] unable to save preference')
+  }
+}
 
 function restore(): { city: WeatherCity | null; report: WeatherReport | null; source: 'location' | 'city' } {
   try {
     const saved: unknown = uni.getStorageSync(KEY)
     const value: unknown = typeof saved === 'string' && saved ? JSON.parse(saved) : saved
     if (value && typeof value === 'object' && 'city' in value && isWeatherCity(value.city)) {
-      return { city: value.city, report: 'report' in value && isWeatherReport(value.report) ? value.report : null,
+      const report = 'report' in value && isWeatherReport(value.report) ? value.report : null
+      return { city: value.city, report: report && report.updatedAt > 0 && report.updatedAt <= Date.now() ? report : null,
         source: 'source' in value && value.source === 'city' ? 'city' : 'location' }
     }
   } catch (error) {
@@ -19,9 +36,9 @@ function restore(): { city: WeatherCity | null; report: WeatherReport | null; so
 }
 
 export const useWeatherStore = defineStore('weather', {
-  state: () => ({ ...restore(), loading: false, locating: false, locationAttempted: false, error: '' }),
+  state: () => ({ ...restore(), revision: 0, loading: false, locating: false, locationAttempted: false, error: '' }),
   getters: {
-    fresh: state => Boolean(state.report && dayKey(new Date(state.report.updatedAt).toISOString()) === todayKey()),
+    fresh: state => isToday(state.report),
     headerLabel(): string {
       if (this.fresh && this.report) return `${weatherDescription(this.report.code)} · ${Math.round(this.report.temperature)}°C`
       if (this.locating) return '正在定位…'
@@ -45,8 +62,9 @@ export const useWeatherStore = defineStore('weather', {
       // The timeline can refresh already-authorized weather. A first permission prompt belongs to the weather button.
       if (!force && this.source === 'location' && !window.NoteHarmony?.hasLocationPermission?.()) return
       // #endif
-      if (!force && this.report && Date.now() - this.report.updatedAt < 30 * 60_000) return
+      if (!force && this.report && isToday(this.report) && Date.now() - this.report.updatedAt < REFRESH_INTERVAL_MS) return
       if (!force && this.source === 'location' && this.locationAttempted && !this.city) return
+      const revision = this.revision
       this.loading = true
       this.error = ''
       try {
@@ -54,6 +72,7 @@ export const useWeatherStore = defineStore('weather', {
           this.locating = true
           this.locationAttempted = true
           const location = await getWeatherLocation()
+          if (this.revision !== revision) return
           if (this.city && (this.city.latitude !== location.latitude || this.city.longitude !== location.longitude)) this.report = null
           this.city = location
           this.locating = false
@@ -61,33 +80,30 @@ export const useWeatherStore = defineStore('weather', {
         const city = this.city
         if (!city) return
         const report = await getCityWeather(city)
-        if (city.id !== this.city?.id) return
+        if (this.revision !== revision) return
         this.report = report
-        uni.setStorageSync(KEY, JSON.stringify({ city, report, source: this.source }))
+        savePreference(city, report, this.source)
       } catch (error) {
-        this.error = error instanceof Error ? error.message : '天气暂不可用，请稍后重试'
+        if (this.revision === revision) this.error = getUserFacingErrorMessage(error, '天气暂不可用，请稍后重试')
       } finally {
-        this.locating = false
-        this.loading = false
+        if (this.revision === revision) {
+          this.locating = false
+          this.loading = false
+        }
       }
     },
-    async selectCity(city: WeatherCity) {
-      this.source = 'city'
+    async selectCity(city: WeatherCity | null) {
+      this.revision++
+      this.loading = false
+      this.locating = false
+      this.source = city ? 'city' : 'location'
       this.city = city
       this.report = null
-      this.error = ''
-      try {
-        uni.setStorageSync(KEY, JSON.stringify({ city, report: null, source: 'city' }))
-      } catch (error) {
-        console.warn('[weather] unable to save preference', error)
-      }
+      savePreference(city, null, this.source)
       await this.refresh(true)
     },
     async useCurrentLocation() {
-      if (this.source !== 'location') { this.city = null; this.report = null }
-      this.source = 'location'
-      uni.removeStorageSync(KEY)
-      await this.refresh(true)
+      await this.selectCity(null)
     }
   }
 })

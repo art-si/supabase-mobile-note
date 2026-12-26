@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
+import { runtimeFailure } from '../src/vendor/mobile-pro/runtime-failure.ts'
+import { UserFacingError } from '../src/vendor/mobile-pro/user-facing-error.ts'
 
 // Run against the actual WeChat output so an incorrect platform guard fails here.
 const root = resolve(process.argv[2] || 'dist/build/mp-weixin')
@@ -26,7 +28,7 @@ const uni = {
   }
 }
 const exports = {}
-runInNewContext(source, { exports, require: () => ({ index: uni }), console })
+runInNewContext(source, { exports, require: () => ({ index: uni, runtimeFailure, UserFacingError }), console })
 const city = await exports.getWeatherLocation()
 assert.equal(calls, 1)
 assert.equal(city.latitude, 30.59)

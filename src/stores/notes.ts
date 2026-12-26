@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { TimelineSaveError } from '@/api/timelineError'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { acceptHMRUpdate, defineStore } from 'pinia'
@@ -116,7 +117,7 @@ export const useNotesStore = defineStore('notes', {
       return [...notes.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
     },
     async importLocalToCloud(token: string, userId: string, onProgress?: (progress: LocalImportProgress) => void): Promise<LocalImportResult> {
-      if (!token || !userId) throw new Error('登录已过期，请重新登录后继续导入')
+      if (!token || !userId) throw new UserFacingError('登录已过期，请重新登录后继续导入')
       const localNotes = getAllLocalNotes()
       const stored = uni.getStorageSync(IMPORTED_LOCAL_NOTES_KEY)
       let imported: Record<string, Record<string, LocalImportReceipt>> = {}
@@ -151,7 +152,7 @@ export const useNotesStore = defineStore('notes', {
       const pendingImport = () => pendingNotes(userId).some(change => receiptIds.has(change.note.id))
       if (receiptIds.size && pendingImport()) {
         await syncNotes(token, userId)
-        if (pendingImport()) throw new Error('上次导入的记录仍待同步，请联网后重试')
+        if (pendingImport()) throw new UserFacingError('上次导入的记录仍待同步，请联网后重试')
       }
       const candidates = await listNotesForImport(token, userId, localNotes.map(note => note.createdAt), [
         ...receiptIds, ...localNotes.map(backupCloudId).filter(Boolean)
@@ -208,13 +209,13 @@ export const useNotesStore = defineStore('notes', {
     },
     requireUserId() {
       const id = useAuthStore().user?.id
-      if (!id) throw new Error('登录已过期，请重新登录')
+      if (!id) throw new UserFacingError('登录已过期，请重新登录')
       return id
     },
     queueToken() {
       const auth = useAuthStore()
       if (!auth.user?.id || !auth.token || !uni.getStorageSync('note-offline-authorized:' + auth.user.id)) {
-        throw new Error('请先联网登录并核实云端授权')
+        throw new UserFacingError('请先联网登录并核实云端授权')
       }
       return auth.token
     },
@@ -223,7 +224,7 @@ export const useNotesStore = defineStore('notes', {
       const auth = useAuthStore()
       if (!syncState.online && auth.token && auth.user?.id) { await auth.requireCloudAccess(); return auth.token }
       const valid = await auth.ensureValidSession()
-      if (!valid || !auth.token) throw new Error('登录已过期，请重新登录')
+      if (!valid || !auth.token) throw new UserFacingError('登录已过期，请重新登录')
       await auth.requireCloudAccess()
       return auth.token
     },

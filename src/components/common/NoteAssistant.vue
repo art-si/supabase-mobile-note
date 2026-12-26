@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { computed, ref, watch } from 'vue'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import type { AssistantEntry, AssistantSource, AssistantSummary, AssistantSearch } from '@/api/noteAssistant'
@@ -65,19 +66,19 @@ async function generate() {
     if (props.action === 'split') {
       const data = await run({ action: 'split', day: props.day, text: input.value }) as { entries?: AssistantEntry[] }
       if (current === sequence) {
-        if (!Array.isArray(data?.entries) || !data.entries.length) throw new Error('没有可整理的内容')
+        if (!Array.isArray(data?.entries) || !data.entries.length) throw new UserFacingError('没有可整理的内容')
         entries.value = data.entries
       }
     } else if (props.action === 'summary') {
       const data = await run({ action: 'summary', day: props.day }) as AssistantSummary
       if (current === sequence) {
-        if (!Array.isArray(data?.highlights)) throw new Error('未能生成小结，请重试')
+        if (!Array.isArray(data?.highlights)) throw new UserFacingError('未能生成小结，请重试')
         summary.value = data
       }
     } else {
       const data = await run({ action: 'search', text: input.value }) as AssistantSearch
       if (current === sequence) {
-        if (!Array.isArray(data?.rows)) throw new Error('搜索未完成，请重试')
+        if (!Array.isArray(data?.rows)) throw new UserFacingError('搜索未完成，请重试')
         search.value = data
       }
     }

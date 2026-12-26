@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { useStorageModeStore } from '@/stores/storageMode'
 import { normalizeSession } from '@/vendor/mobile-pro/supabase-rest'
 import { syncState } from '@/api/notes'
@@ -125,7 +126,7 @@ export const useAuthStore = defineStore('auth', {
     async login(account: string, password: string) {
       const expected = ++revision
       const next = await accountPasswordLogin(account.trim(), password)
-      if (revision !== expected) throw new Error('登录状态已变更，请重新登录')
+      if (revision !== expected) throw new UserFacingError('登录状态已变更，请重新登录')
       this.session = normalizeSession(next)
       this.profile = null
       this.cloudAccessDenied = false
@@ -148,18 +149,18 @@ export const useAuthStore = defineStore('auth', {
     },
     async requireCloudAccess(): Promise<void> {
       const token = this.token
-      if (!token) throw new Error('登录已过期，请重新登录')
+      if (!token) throw new UserFacingError('登录已过期，请重新登录')
       if (!syncState.online && this.user?.id && uni.getStorageSync('note-offline-authorized:' + this.user.id)) { this.cloudAccessGranted = true; return }
       if (accessCheck?.token === token) return accessCheck.result
       const result = (async () => {
         const access = await fetchCloudStorageAccess(token)
-        if (this.token !== token) throw new Error('登录状态已变化，请重新登录')
+        if (this.token !== token) throw new UserFacingError('登录状态已变化，请重新登录')
         this.cloudAccessDenied = access === 'closed' || access === 'denied'
         this.cloudAccessGranted = access === 'allowed'
         if (this.user?.id) uni.setStorageSync('note-offline-authorized:' + this.user.id, this.cloudAccessGranted)
-        if (access === 'closed') throw new Error('云端存储暂未开放，你可以继续使用本机存储。')
-        if (access === 'denied') throw new Error(CLOUD_ACCESS_DENIED)
-        if (access !== 'allowed') throw new Error('无法核实云端存储权限，请重新登录')
+        if (access === 'closed') throw new UserFacingError('云端存储暂未开放，你可以继续使用本机存储。')
+        if (access === 'denied') throw new UserFacingError(CLOUD_ACCESS_DENIED)
+        if (access !== 'allowed') throw new UserFacingError('无法核实云端存储权限，请重新登录')
       })().finally(() => {
         if (accessCheck?.token === token) accessCheck = null
       })
@@ -169,7 +170,7 @@ export const useAuthStore = defineStore('auth', {
     async refreshSession(redirect = true) {
       if (!this.session?.refresh_token) {
         this.clearSession(redirect)
-        throw new Error('登录已过期，请重新登录')
+        throw new UserFacingError('登录已过期，请重新登录')
       }
 
       const currentRefreshToken = this.session.refresh_token
@@ -177,9 +178,9 @@ export const useAuthStore = defineStore('auth', {
       return renew(expected, async () => {
         try {
           const nextSession = normalizeSession(await exchangeRefresh(currentRefreshToken, refreshToken))
-          if (!nextSession?.access_token) throw new Error('登录已过期，请重新登录')
+          if (!nextSession?.access_token) throw new UserFacingError('登录已过期，请重新登录')
           if (revision !== expected || this.session?.refresh_token !== currentRefreshToken) return
-          if (nextSession.user?.id !== this.session.user.id) throw new Error('账号已变更，请重新登录')
+          if (nextSession.user?.id !== this.session.user.id) throw new UserFacingError('账号已变更，请重新登录')
           this.session = nextSession
           this.persist()
         } catch (error) {

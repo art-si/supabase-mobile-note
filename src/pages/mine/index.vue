@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { computed, ref } from 'vue'
 import { onBackPress, onLoad } from '@dcloudio/uni-app'
 import { showPrivacyPolicy } from '@/utils/privacyConsent'
@@ -151,7 +152,7 @@ async function startBackup() {
   backupError.value = ''
   backupProgress.value = emptyBackup()
   const assertActive = () => {
-    if (!canBackup.value || auth.user?.id !== user || getStorageMode() !== 'cloud') throw new Error('登录状态已变化，备份已暂停')
+    if (!canBackup.value || auth.user?.id !== user || getStorageMode() !== 'cloud') throw new UserFacingError('登录状态已变化，备份已暂停')
   }
   try {
     await backupCloudNotes(user, async () => {

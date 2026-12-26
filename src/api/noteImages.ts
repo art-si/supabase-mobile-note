@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { runtimeFailure } from '@/vendor/mobile-pro/runtime-failure'
 import { ApiRequestError, SUPABASE_KEY, SUPABASE_URL, removeStorageObjects, request } from './supabase'
 import { removeLocalNoteImages, resolveLocalNoteImage, saveLocalNoteImage } from './localNoteImages'
@@ -33,7 +34,7 @@ export function chooseNoteImages(count: number, source: ImageSource): Promise<Ch
   return new Promise<ChosenImage[]>((resolve, reject) => {
     function fail(error: WechatApiError) {
       if (runtimeFailure(error) === 'cancel') resolve([])
-      else reject(new Error('选择图片失败，请检查相册权限'))
+      else reject(new UserFacingError('选择图片失败，请检查相册权限'))
     }
     // #ifdef MP-WEIXIN
     wx.chooseMedia({
@@ -93,11 +94,11 @@ export function uploadNoteImage(
   if (filePath.startsWith('note-local-image://')) {
     return resolveLocalNoteImage(filePath)
       .then((localUrl) => {
-        if (!localUrl) throw new Error('本机图片不存在，请检查记录后重试')
+        if (!localUrl) throw new UserFacingError('本机图片不存在，请检查记录后重试')
         return fetch(localUrl)
       })
       .then((response) => {
-        if (!response.ok) throw new Error('读取本机图片失败')
+        if (!response.ok) throw new UserFacingError('读取本机图片失败')
         return response.blob()
       })
       .then((blob) => new Promise<string>((resolve, reject) => {
@@ -116,12 +117,12 @@ export function uploadNoteImage(
             onProgress?.(100)
             resolve(objectPath)
           } else {
-            reject(new Error('图片上传失败，请检查网络后继续导入'))
+            reject(new UserFacingError('图片上传失败，请检查网络后继续导入'))
           }
         }
-        xhr.onerror = () => reject(new Error('图片上传中断，请检查网络后继续导入'))
-        xhr.ontimeout = () => reject(new Error('图片上传超时，请重试'))
-        xhr.onabort = () => reject(new Error('图片上传已中断，请重试'))
+        xhr.onerror = () => reject(new UserFacingError('图片上传中断，请检查网络后继续导入'))
+        xhr.ontimeout = () => reject(new UserFacingError('图片上传超时，请重试'))
+        xhr.onabort = () => reject(new UserFacingError('图片上传已中断，请重试'))
         xhr.send(blob)
       }))
   }

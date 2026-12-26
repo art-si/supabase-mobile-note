@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { LocationError, locationFailure } from '@/vendor/mobile-pro/location-error'
 import { request } from './supabase'
 
@@ -59,9 +60,14 @@ export async function getWeatherLocation(): Promise<WeatherCity> {
     // #endif
   } catch (cause) {
     if (locationFailure(cause) === 'denied') {
-      throw new Error('未开启定位，请在浏览器或系统设置允许定位后重试')
+      // #ifdef MP-WEIXIN
+      throw new UserFacingError('未开启定位，请在小程序设置中允许定位，或手动选择城市')
+      // #endif
+      // #ifndef MP-WEIXIN
+      throw new UserFacingError('未开启定位，请在浏览器或系统设置允许定位后重试')
+      // #endif
     }
-    throw new Error('暂时无法定位，请开启设备定位后重试，或手动选择城市')
+    throw new UserFacingError('暂时无法定位，请开启设备定位后重试，或手动选择城市')
   }
   const lat = Number(latitude.toFixed(2))
   const lon = Number(longitude.toFixed(2))
@@ -98,8 +104,8 @@ export function isWeatherReport(value: unknown): value is WeatherReport {
 function getJson(url: string, timeout = 8000): Promise<unknown> {
   return new Promise((resolve, reject) => uni.request({
     url, timeout,
-    success: response => response.statusCode === 200 ? resolve(response.data) : reject(new Error('天气服务暂不可用，请稍后重试')),
-    fail: () => reject(new Error('无法获取天气，请检查网络后重试'))
+    success: response => response.statusCode === 200 ? resolve(response.data) : reject(new UserFacingError('天气服务暂不可用，请稍后重试')),
+    fail: () => reject(new UserFacingError('无法获取天气，请检查网络后重试'))
   }))
 }
 
@@ -133,14 +139,14 @@ export async function getCityWeather(city: WeatherCity): Promise<WeatherReport> 
   const { latitude, longitude } = city
   const data = await getMeteoJson({ action: 'forecast', latitude, longitude },
     `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`)
-  if (!record(data) || !record(data.current) || !record(data.daily)) throw new Error('天气数据暂不可用，请稍后重试')
+  if (!record(data) || !record(data.current) || !record(data.daily)) throw new UserFacingError('天气数据暂不可用，请稍后重试')
   const report = {
     temperature: data.current.temperature_2m, code: data.current.weather_code,
     low: Array.isArray(data.daily.temperature_2m_min) ? data.daily.temperature_2m_min[0] : undefined,
     high: Array.isArray(data.daily.temperature_2m_max) ? data.daily.temperature_2m_max[0] : undefined,
     updatedAt: Date.now()
   }
-  if (!isWeatherReport(report)) throw new Error('天气数据暂不可用，请稍后重试')
+  if (!isWeatherReport(report)) throw new UserFacingError('天气数据暂不可用，请稍后重试')
   return report
 }
 

@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { listCloudBackupPage } from './notes'
 import { saveLocalBackup, getAllLocalNotes } from './localNotes'
 import { downloadLocalNoteImage, removeLocalNoteImages } from './localNoteImages'
@@ -57,7 +58,7 @@ export async function backupCloudNotes(
     assertActive()
     if (!page.length) return progress
     const next = page[page.length - 1]?.id
-    if (!next || next <= cursor) throw new Error('云端记录未能完整读取，请重试')
+    if (!next || next <= cursor) throw new UserFacingError('云端记录未能完整读取，请重试')
     for (const note of page) {
       const id = `cloud-backup-${user}-${note.id}`
       const previous = local.get(id)
@@ -81,7 +82,7 @@ export async function backupCloudNotes(
           progress.image++
           report()
           const url = urls[path]
-          if (!url) throw new Error('有图片无法从云端读取，请重试')
+          if (!url) throw new UserFacingError('有图片无法从云端读取，请重试')
           paths.push(await downloadLocalNoteImage(url))
         }
         assertActive()

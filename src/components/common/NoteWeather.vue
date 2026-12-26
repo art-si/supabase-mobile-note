@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { searchWeatherCities, weatherDescription, type WeatherCity } from '@/api/weather'
 import { useWeatherStore } from '@/stores/weather'
+import { getUserFacingErrorMessage } from '@/api/supabase'
 import { formatTime } from '@/utils/format'
 import NoteIcon from './NoteIcon.vue'
 import NoteSheet from './NoteSheet.vue'
@@ -26,7 +27,7 @@ async function search() {
     results.value = await searchWeatherCities(keyword.value)
     searched.value = true
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '城市搜索失败，请重试'
+    error.value = getUserFacingErrorMessage(cause, '城市搜索失败，请重试')
   } finally {
     searching.value = false
   }

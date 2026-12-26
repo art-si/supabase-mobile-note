@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { computed, getCurrentInstance, reactive, ref, shallowRef, watch } from 'vue'
 import { onBackPress, onLoad, onUnload } from '@dcloudio/uni-app'
 import { removeLocalNoteImages, resolveLocalNoteImage, saveLocalNoteImage } from '@/api/localNoteImages'
@@ -286,7 +287,7 @@ onLoad(async (query) => {
   if (!found && storage.mode === 'cloud') {
     try {
       const token = await store.requireToken()
-      if (!auth.user?.id) throw new Error('请重新登录云端')
+      if (!auth.user?.id) throw new UserFacingError('请重新登录云端')
       found = await getCloudNote(token, auth.user.id, id)
     } catch (error) {
       uni.showToast({ title: getUserFacingErrorMessage(error, '无法打开云端笔记'), icon: 'none' })

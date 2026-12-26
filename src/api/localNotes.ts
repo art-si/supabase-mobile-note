@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { NOTE_PAGE_SIZE as PAGE_SIZE } from './types'
 import { archiveLocal } from './notes'
 import type { Note, NoteDraft } from './types'
@@ -41,7 +42,7 @@ function writeRows(rows: Note[]) {
     uni.setStorageSync(STORAGE_KEY, rows)
   } catch (cause) {
     console.warn('[notes] local storage write failed', cause)
-    throw new Error('本机存储空间不足，请清理设备空间后重试')
+    throw new UserFacingError('本机存储空间不足，请清理设备空间后重试')
   }
 }
 
@@ -108,7 +109,7 @@ export function createLocalNote(draft: NoteDraft): Note {
 export function updateLocalNote(id: string, draft: NoteDraft): Note {
   const rows = readRows()
   const index = rows.findIndex((note) => note.id === id)
-  if (index < 0) throw new Error('笔记不存在，请刷新后重试')
+  if (index < 0) throw new UserFacingError('笔记不存在，请刷新后重试')
   const previous = rows[index]!
   const note: Note = {
     ...previous,

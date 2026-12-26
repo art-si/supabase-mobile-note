@@ -16,7 +16,7 @@ interface RequestOptions {
 }
 
 export function trimSlash(value: string) {
-  return value.replace(/\/$/, '')
+  return value.replace(/\/+$/, '')
 }
 
 export function toCamelKey(value: string) {
@@ -39,15 +39,19 @@ function isJsonRecord(value: unknown): value is Record<string, unknown> {
   return name === 'UTSJSONObject' || (name === 'Object' && Object.getPrototypeOf(prototype) === null)
 }
 
-export function keysToCamel<T>(input: unknown): T {
-  if (Array.isArray(input)) return input.map((item) => keysToCamel(item)) as T
-  if (!isJsonRecord(input)) return input as T
+function mapCamelKeys(input: unknown, rpcJson: boolean): unknown {
+  if (Array.isArray(input)) return input.map((item) => mapCamelKeys(item, rpcJson))
+  if (!input || typeof input !== 'object') return input
+  // RPC responses are JSON. The native bridge can wrap rows in objects with
+  // platform-specific prototypes, including nested driver and vehicle records.
+  if (!rpcJson && !isJsonRecord(input)) return input
   return Object.fromEntries(
-    Object.entries(input).map(([key, value]) => [
-      toCamelKey(key),
-      keysToCamel(value)
-    ])
-  ) as T
+    Object.entries(input).map(([key, value]) => [toCamelKey(key), mapCamelKeys(value, rpcJson)])
+  )
+}
+
+export function keysToCamel<T>(input: unknown): T {
+  return mapCamelKeys(input, false) as T
 }
 
 export function keysToSnake<T>(input: unknown): T {
@@ -128,29 +132,32 @@ export function createSupabaseRest<Session>(api: string, publicKey: string, defa
     })
   }
 
-  async function signOut(token: string) {
-    await request('/auth/v1/logout', {
+  async function signOut(token: string, localOnly = false) {
+    await request(localOnly ? '/auth/v1/logout?scope=local' : '/auth/v1/logout', {
       method: 'POST',
       token
     })
   }
 
   async function rpc<T>(token: string, functionName: string, params: unknown = {}) {
-    return keysToCamel<T>(
-      await request<unknown>(`/rest/v1/rpc/${functionName}`, {
-        method: 'POST',
-        token,
-        body: params
-      })
-    )
+    const result = await request<unknown>(`/rest/v1/rpc/${functionName}`, {
+      method: 'POST',
+      token,
+      body: params
+    })
+    return mapCamelKeys(result, true) as T
+  }
+
+  function storagePath(bucket: string, objectPath: string) {
+    const parts = [bucket, ...objectPath.split('/')]
+    if (bucket.includes('/') || parts.some(part => !part || part === '.' || part === '..')) {
+      throw new ApiRequestError('', '文件路径无效，请重新选择')
+    }
+    return parts.map(encodeURIComponent).join('/')
   }
 
   function getStoragePublicUrl(bucket: string, objectPath: string) {
-    const encodedPath = objectPath
-      .split('/')
-      .map((part) => encodeURIComponent(part))
-      .join('/')
-    return `${trimSlash(api)}/storage/v1/object/public/${bucket}/${encodedPath}`
+    return `${trimSlash(api)}/storage/v1/object/public/${storagePath(bucket, objectPath)}`
   }
 
   async function uploadFileToStorage(
@@ -162,7 +169,7 @@ export function createSupabaseRest<Session>(api: string, publicKey: string, defa
   ) {
     if (!api || !publicKey) throw new ApiRequestError('', '请先配置 Supabase 环境变量')
     const fallback = options.fallback || '文件上传失败，请稍后重试'
-    const url = `${trimSlash(api)}/storage/v1/object/${bucket}/${objectPath}`
+    const url = `${trimSlash(api)}/storage/v1/object/${storagePath(bucket, objectPath)}`
 
     return new Promise<{ path: string; publicUrl: string }>((resolve, reject) => {
       uni.uploadFile({

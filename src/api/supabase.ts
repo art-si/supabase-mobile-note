@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/vendor/mobile-pro/user-facing-error'
 import { ApiRequestError, createSupabaseRest } from '@/vendor/mobile-pro/supabase-rest'
 export {
   ApiRequestError, getUserFacingErrorMessage, buildQuery, restPath, keysToCamel, keysToSnake, toCamelKey, toSnakeKey
@@ -27,7 +28,7 @@ export async function accountPasswordLogin(account: string, password: string): P
       const status = await request<{ allowed?: boolean }>('/functions/v1/check_user_status', {
         method: 'POST', body: { email }
       })
-      if (status?.allowed !== true) throw new Error('当前账号暂时无法登录，请联系管理员')
+      if (status?.allowed !== true) throw new UserFacingError('当前账号暂时无法登录，请联系管理员')
       session = await request<Session>('/auth/v1/token?grant_type=password', {
         method: 'POST', body: { email, password }
       })
@@ -51,16 +52,16 @@ export async function accountPasswordLogin(account: string, password: string): P
         tenant_expired: '所属租户已到期，请联系管理员',
         tenant_not_started: '所属租户尚未启用，请联系管理员'
       }
-      const message = error.code && messages[error.code]
-      if (message) throw new Error(message)
+      const message = error.code && Object.prototype.hasOwnProperty.call(messages, error.code) && messages[error.code]
+      if (message) throw new UserFacingError(message)
       if (error.code && !['over_request_rate_limit', 'SERVICE_NOT_CONFIGURED'].includes(error.code)) {
-        throw new Error('登录服务暂时不可用，请稍后重试')
+        throw new UserFacingError('登录服务暂时不可用，请稍后重试')
       }
     }
     throw error
   }
   if (!session?.access_token || !session.refresh_token || !session.user?.id) {
-    throw new Error('登录服务未返回有效会话，请重试')
+    throw new UserFacingError('登录服务未返回有效会话，请重试')
   }
   return session
 }
