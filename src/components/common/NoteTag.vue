@@ -41,10 +41,10 @@ const emit = defineEmits<{ remove: [] }>()
   min-width: 0;
   min-height: 28px;
   padding: 4px 10px;
-  border: 1rpx solid var(--note-separator);
+  border: 1rpx solid rgba(var(--note-accent-rgb), 0.12);
   border-radius: var(--note-radius-md);
-  color: var(--note-text-2);
-  background: var(--note-fill-2);
+  color: var(--note-accent-text);
+  background: var(--note-accent-soft);
   font-size: var(--note-font-footnote);
   line-height: 1.3;
 }
@@ -55,9 +55,6 @@ const emit = defineEmits<{ remove: [] }>()
 }
 .note-tag--removable {
   padding: 0 0 0 var(--note-space-md);
-  border-color: rgba(var(--note-accent-rgb), 0.12);
-  color: var(--note-accent-text);
-  background: var(--note-accent-soft);
 }
 .note-tag__content {
   display: inline-flex;
@@ -65,7 +62,6 @@ const emit = defineEmits<{ remove: [] }>()
   gap: 4px;
   min-width: 0;
 }
-.note-tag__hash { opacity: 0.7; }
 .note-tag__label { min-width: 0; overflow-wrap: anywhere; }
 .note-tag__remove {
   flex: none;

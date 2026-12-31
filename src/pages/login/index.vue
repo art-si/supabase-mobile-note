@@ -45,6 +45,43 @@ const importing = computed(() => stage.value === 'import')
 const importProgress = ref<LocalImportProgress | null>(null)
 const importFailed = ref(false)
 const showImport = computed(() => importing.value || (importFailed.value && auth.isLoggedIn))
+// #ifdef H5
+// Wot puts autocomplete on its wrapper. Uni's separate hint cannot see silent
+// password-manager fills, so let each native input draw its own placeholder.
+const loginForm = ref<{ $el: HTMLElement }>()
+function syncLoginFields() {
+  const form = loginForm.value?.$el
+  for (const [name, model] of [['username', account], ['password', password]] as const) {
+    const input = form?.querySelector<HTMLInputElement>(`[name="${name}"]`)
+    if (!input || input.value === model.value) continue
+    // Uni delays model-to-input updates. Sync its internal value before a render.
+    input.dispatchEvent(new Event('input'))
+    model.value = input.value
+  }
+}
+watch([loginForm, loading, showImport], ([root, busy, importing], _, onCleanup) => {
+  if (!root || busy || importing) return
+  const form = root.$el
+  for (const control of form.querySelectorAll<HTMLElement>('.login-input-control')) {
+    const input = control.querySelector('input')
+    const hint = control.querySelector<HTMLElement>('.uni-input-placeholder')
+    if (!input || !hint) continue
+    input.autocomplete = control.getAttribute('autocomplete') === 'username' ? 'username' : 'current-password'
+    input.name = input.autocomplete === 'username' ? 'username' : 'password'
+    input.placeholder = hint.textContent || ''
+    input.setAttribute('aria-label', control.getAttribute('aria-label') || input.placeholder)
+    hint.style.visibility = 'hidden'
+  }
+  // Focus and password visibility both make Wot render the input again.
+  const reveal = form.querySelector('[autocomplete="current-password"] .wd-input__suffix')
+  form.addEventListener('focus', syncLoginFields, true)
+  reveal?.addEventListener('click', syncLoginFields, true)
+  onCleanup(() => {
+    form.removeEventListener('focus', syncLoginFields, true)
+    reveal?.removeEventListener('click', syncLoginFields, true)
+  })
+}, { flush: 'post' })
+// #endif
 const buttonLabel = computed(() => {
   if (checking.value) return '正在检查云端…'
   if (loading.value) return '正在登录…'
@@ -170,6 +207,9 @@ function clearFocus(field: 'account' | 'password') {
 
 async function submit() {
   if (loading.value || closed.value) return
+  // #ifdef H5
+  syncLoginFields()
+  // #endif
   error.value = ''
   invalidField.value = ''
   const continuing = importFailed.value && auth.isLoggedIn
@@ -223,7 +263,7 @@ async function submit() {
           <text class="login-title" role="heading" aria-level="1">{{ showImport ? '导入本机笔记' : '登录云端' }}</text>
           <text class="login-tagline">{{ showImport ? '本机原始记录会保留。' : '在不同设备上，继续你的记录。' }}</text>
         </view>
-        <view class="login-form">
+        <view ref="loginForm" class="login-form">
           <template v-if="!showImport">
             <view class="login-field-group">
               <text class="login-field-label">账号</text>
@@ -439,6 +479,10 @@ async function submit() {
   height: 44px;
 }
 /* #ifdef H5 */
+.login-input-shell :deep(.uni-input-input::placeholder) {
+  color: var(--note-text-3);
+  opacity: 1;
+}
 .login-input-shell :deep(.uni-input-input:-webkit-autofill) {
   -webkit-text-fill-color: var(--note-text);
   box-shadow: inset 0 0 0 100px var(--note-surface);

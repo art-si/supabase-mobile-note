@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import { onLaunch, onShow } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'
 import { useStorageModeStore } from '@/stores/storageMode'
+import { useThemeStore } from '@/stores/theme'
 import { useDarkMode } from '@/composables/useDarkMode'
 import { requiresPrivacyConsent } from '@/utils/privacyConsent'
 // #ifdef H5
@@ -16,6 +17,23 @@ import { syncState, syncNotes } from '@/api/notes'
 let startupPromise: Promise<void> | null = null
 
 const { isDark } = useDarkMode()
+const theme = useThemeStore()
+const auth = useAuthStore()
+
+function bindAppearance() {
+  const userId = auth.canUseCloud && !requiresPrivacyConsent() ? auth.user?.id || '' : ''
+  void theme.connect(userId, userId && syncState.online ? auth.token : '')
+}
+
+watch(() => auth.canUseCloud ? auth.user?.id : '', bindAppearance, { immediate: true })
+watch(() => auth.token, () => {
+  // Renewed credentials must pass the online grant check before sending queued edits.
+  if (auth.canUseCloud && syncState.online) void ensureSession()
+})
+watch(() => syncState.online, online => {
+  if (!online) bindAppearance()
+  else void ensureSession()
+})
 
 // #ifdef H5
 // 手动外观与系统不一致时，页面外的 overscroll 区域也要跟着换色。
@@ -49,9 +67,10 @@ function ensureSession() {
     const storage = useStorageModeStore()
     if (storage.mode !== 'cloud') return
     await storage.initialize()
-    const auth = useAuthStore()
-    if (await auth.ensureValidSession() && storage.mode === 'cloud')
+    if (await auth.ensureValidSession() && storage.mode === 'cloud') {
       await auth.requireCloudAccess()
+      bindAppearance()
+    }
   })()
     .catch((error) => {
       console.warn('startup session check failed', error)
@@ -67,7 +86,6 @@ onLaunch(() => {
   uni.getNetworkType({ success: result => { syncState.online = result.networkType !== 'none' } })
   uni.onNetworkStatusChange(result => {
     syncState.online = result.isConnected
-    const auth = useAuthStore()
     if (result.isConnected && auth.token && !requiresPrivacyConsent()) void syncNotes(auth.token)
   })
 
